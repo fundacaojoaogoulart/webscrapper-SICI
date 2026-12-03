@@ -92,7 +92,7 @@ def texto(elemento):
 
 
 class ColetorHTTP:
-    def __init__(self, timeout=30, ignoradas=None, cancelamento=None):
+    def __init__(self, timeout=30, ignoradas=None, cancelamento=None, progresso=None):
         self.sessao = requests.Session()
         # WebForms muda o HTML para clientes não reconhecidos (modo downlevel).
         self.sessao.headers["User-Agent"] = (
@@ -107,12 +107,22 @@ class ColetorHTTP:
         self.visitados = set()
         self.ignoradas = list(config_manager.ler_config()["PALAVRAS_IGNORADAS"] if ignoradas is None else ignoradas)
         self.cancelamento = cancelamento if cancelamento is not None else Event()
+        self.progresso = progresso
         self.orgaos = []
         self.trabalhadores_utilizados = 0
         self.trabalhadores_por_rodada = []
         self.trabalhadores_configurados_por_rodada = []
         self.etapa_atual = "inicialização"
         self.unidade_atual = None
+        self.orgao_atual = None
+
+    def _avisar_progresso(self, evento, **dados):
+        if self.progresso is not None:
+            try:
+                self.progresso({"evento": evento, **dados})
+            except Exception as exc:
+                # A telemetria não deve transformar uma coleta válida em parcial.
+                print(f"Falha ao registrar progresso: {exc}", flush=True)
 
     def requisitar(self, dados=None):
         if self.cancelamento.is_set():
@@ -128,7 +138,13 @@ class ColetorHTTP:
             resposta.raise_for_status()
         finally:
             self.requisicoes += 1
-            self.segundos_http += time.perf_counter() - inicio
+            duracao = time.perf_counter() - inicio
+            self.segundos_http += duracao
+            if self.orgao_atual and (self.requisicoes % 25 == 0 or duracao >= 10):
+                self._avisar_progresso(
+                    "atividade", orgao=self.orgao_atual, requisicoes=self.requisicoes,
+                    segundos_requisicao=round(duracao, 3), etapa=self.etapa_atual,
+                )
         pagina = BeautifulSoup(resposta.content, "html.parser")
         if pagina.find(id=ARVORE) is None or pagina.find("input", attrs={"name": "__VIEWSTATE"}) is None:
             raise RuntimeError("Resposta não contém a árvore/estado esperado do SICI.")
@@ -336,12 +352,15 @@ class ColetorHTTP:
     def _coletar_orgao(self, no, administracao="direta"):
         """Uma tarefa possui sessão, cookies, VIEWSTATE e resultados próprios."""
         inicio = time.perf_counter()
+        self._avisar_progresso("orgao_inicio", orgao=no.texto)
         coletor = None
         erro = None
         etapa = None
         unidade = None
         try:
-            coletor = ColetorHTTP(self.timeout, self.ignoradas, self.cancelamento)
+            coletor = ColetorHTTP(self.timeout, self.ignoradas, self.cancelamento,
+                                 progresso=self.progresso)
+            coletor.orgao_atual = no.texto
             coletor.administracao = administracao
             coletor.requisitar()
             atual = coletor.localizar(no.caminho)
@@ -380,6 +399,14 @@ class ColetorHTTP:
                 _, info = tarefa.result()
                 print(f"{info['orgao']}: {info['status']}, {info['registros']} registros "
                       f"em {info['segundos_coleta']:.1f}s", flush=True)
+                self._avisar_progresso(
+                    "orgao", orgao=info["orgao"], status=info["status"],
+                    registros=info["registros"], requisicoes=info["requisicoes"],
+                    segundos_coleta=info["segundos_coleta"],
+                    segundos_http=round(info["segundos_http"], 3),
+                    etapa_erro=info["etapa_erro"],
+                    tipo_erro=info["erro"].split(":", 1)[0] if info["erro"] else None,
+                )
         except KeyboardInterrupt:
             self.cancelamento.set()
             for tarefa in tarefas:
@@ -417,6 +444,9 @@ class ColetorHTTP:
         if administracao not in {"direta", "indireta", "ambas"}:
             raise ValueError("Administração deve ser direta, indireta ou ambas.")
         self.administracao = administracao
+        inicio_descoberta = time.perf_counter()
+        self._avisar_progresso("descoberta_inicio", administracao=administracao,
+                              trabalhadores=trabalhadores, timeout=self.timeout)
         self.requisitar()
         todos_nos = [n for n in self.nos() if n.nivel == 1]
         diretos = [n for n in todos_nos if n.tipo in {"A", "D"} and not orgao_indireto(n.texto)]
@@ -445,6 +475,8 @@ class ColetorHTTP:
             raise RuntimeError("Órgãos duplicados na árvore inicial.")
         self.trabalhadores_utilizados = min(trabalhadores, len(raizes))
         self.interrompido = False
+        self._avisar_progresso("descoberta_fim", segundos=round(time.perf_counter() - inicio_descoberta, 3),
+                              total_orgaos=len(raizes), trabalhadores=self.trabalhadores_utilizados)
         print(f"Coletando {len(raizes)} órgãos com {self.trabalhadores_utilizados} trabalhadores...", flush=True)
         pendentes = list(raizes)
         finais = {}
@@ -462,6 +494,9 @@ class ColetorHTTP:
             self.trabalhadores_configurados_por_rodada.append(trabalhadores_rodada)
             print(f"Rodada {numero_rodada}: {len(pendentes)} órgãos pendentes, "
                   f"{trabalhadores_efetivos} trabalhadores.", flush=True)
+            self._avisar_progresso("rodada_inicio", rodada=numero_rodada,
+                                  pendentes=len(pendentes), trabalhadores=trabalhadores_efetivos)
+            inicio_rodada = time.perf_counter()
             rodada = self._executar_rodada(pendentes, trabalhadores_rodada, administracao)
             novos_pendentes = []
             for no in pendentes:
@@ -479,6 +514,8 @@ class ColetorHTTP:
                     if anterior is None or len(registros) > len(anterior[0]):
                         finais[no.caminho] = (registros, info)
             pendentes = novos_pendentes
+            self._avisar_progresso("rodada_fim", rodada=numero_rodada, pendentes=len(pendentes),
+                                  segundos=round(time.perf_counter() - inicio_rodada, 3))
             if not pendentes or self.interrompido or numero_rodada >= max_rodadas:
                 break
             trabalhadores_rodada = max(1, trabalhadores_rodada // 2)
@@ -496,6 +533,9 @@ class ColetorHTTP:
             self.requisicoes += sum(t["requisicoes"] for t in tentativas)
             self.segundos_http += sum(t["segundos_http"] for t in tentativas)
         falhas = [info["orgao"] for info in self.orgaos if info["status"] != "concluida"]
+        self._avisar_progresso("coleta_fim", total_orgaos=len(raizes), falhas=len(falhas),
+                              registros=len(self.resultados), requisicoes=self.requisicoes,
+                              segundos_http=round(self.segundos_http, 3))
         if self.interrompido:
             raise KeyboardInterrupt()
         if falhas:

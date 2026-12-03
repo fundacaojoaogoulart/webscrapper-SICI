@@ -1,0 +1,6 @@
+# Execute na raiz do repositório, com PyInstaller e dependências de requirements.txt instalados.
+# Gera dist\Webscraper SICI HTTP\Webscraper SICI HTTP.exe e a pasta _internal.
+# Copie config.txt e MFE_Base.xlsx para junto do .exe na distribuição.
+# A versão Selenium (gerar exe.txt / painel_principal.py) não é alterada.
+
+pyinstaller --clean --onedir --windowed --noconfirm --name "Webscraper SICI HTTP" --collect-all sklearn --hidden-import joblib --add-data "model_fjg.pkl;." --add-data "vectorizer_fjg.pkl;." --add-data "MFE_Base.xlsx;." --add-data "config.txt;." --icon=icon.ico painel_http.py

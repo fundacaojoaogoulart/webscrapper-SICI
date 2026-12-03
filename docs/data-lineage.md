@@ -13,6 +13,10 @@ Este documento descreve como as informações chegam ao sistema, são processada
 
 ## 1. Fluxo completo
 
+O diagrama abaixo representa o painel Selenium original. No painel alternativo `painel_http.py`, `fluxo_http.coletar_extracao_http()` usa `ColetorHTTP.coletar(administracao="direta", trabalhadores=4)` antes das mesmas perguntas e chamadas a `atualizar_planilha_mfe()` e `cruzar_planilhas()`. A entrega é um DataFrame com `órgão`, `escalão`, `área`, `cargo`, `titular` e `data_extracao`, como no Selenium: competências e seus campos de status não entram no MFE. O painel só publica `sici_extracao_AAAAMMDD_HHMMSS_microssegundos.xlsx` e prossegue após todos os órgãos concluírem; falhas ou coleta vazia interrompem o fluxo, sem produzir MFE a partir de registros parciais.
+
+O arquivo `sici_http_diagnostico_*.jsonl` ao lado do executável registra apenas metadados de andamento (tempos, órgão, status, número de registros/requisições e erros); não é entrada para o MFE nem armazena titulares/competências. Ele também é produzido quando não há planilha final por falha da coleta.
+
 ```mermaid
 flowchart TB
     P["Usuário aciona o Painel"]:::task --> M{Modo}:::decision

@@ -14,7 +14,7 @@
       "reason": "Fontes, extração, regras de classificação, transformações e planilhas do fluxo SICI/MFE."
     },
     {
-      "globs": ["scraper_sici_http.py", "iniciar_sici_http.py"],
+      "globs": ["scraper_sici_http.py", "iniciar_sici_http.py", "fluxo_http.py"],
       "documents": ["docs/data-lineage.md", "docs/architecture.md"],
       "decision": "review_ai",
       "reason": "Coleta HTTP alternativa, escopos direta/indireta/ambas, regra da Presidência nas indiretas, abas Direta/Indireta e comparação com o Excel do Selenium."
@@ -26,7 +26,7 @@
       "reason": "Cruzamentos de lideranças e seus arquivos de entrada e saída."
     },
     {
-      "globs": ["painel_principal.py", "gerar exe.txt", "requirements.txt"],
+      "globs": ["painel_principal.py", "painel_http.py", "gerar exe.txt", "gerar exe http.txt", "requirements.txt"],
       "documents": ["docs/architecture.md", "docs/data-lineage.md"],
       "decision": "review_ai",
       "reason": "Orquestração, distribuição e dependências do aplicativo."

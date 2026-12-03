@@ -157,6 +157,37 @@ class ParalelismoTest(unittest.TestCase):
         self.assertTrue(all(r["competências"] == f"Competência {i}\nOutra {i}"
                             for i, r in enumerate(paralelo.resultados)))
 
+    def test_progresso_indica_orgaos_rodadas_e_tempos_sem_titulares(self):
+        eventos = []
+        portal = PortalSimulado(falhar=2, falhar_uma_vez=True)
+        with patch("scraper_sici_http.requests.Session", side_effect=portal.sessao):
+            coletor = ColetorHTTP(ignoradas=[], progresso=eventos.append)
+            try:
+                coletor.coletar(trabalhadores=4, pausa_recuperacao=0)
+            finally:
+                coletor.sessao.close()
+        self.assertEqual([e["evento"] for e in eventos[:2]], ["descoberta_inicio", "descoberta_fim"])
+        self.assertEqual([e["rodada"] for e in eventos if e["evento"] == "rodada_inicio"], [1, 2])
+        self.assertEqual(len([e for e in eventos if e["evento"] == "orgao"]), 7)
+        self.assertEqual([e["pendentes"] for e in eventos if e["evento"] == "rodada_fim"], [1, 0])
+        self.assertEqual(eventos[-1]["evento"], "coleta_fim")
+        self.assertEqual(eventos[-1]["falhas"], 0)
+        self.assertNotIn("Titular", json.dumps(eventos, ensure_ascii=False))
+
+    def test_atividade_periodica_reporta_etapa_sem_dados_pessoais(self):
+        eventos = []
+        with patch("scraper_sici_http.requests.Session", side_effect=PortalSimulado().sessao):
+            coletor = ColetorHTTP(ignoradas=[], progresso=eventos.append)
+            try:
+                coletor.orgao_atual = "ORG0"
+                coletor.requisicoes = 24
+                coletor.requisitar()
+            finally:
+                coletor.sessao.close()
+        self.assertEqual(eventos[0]["evento"], "atividade")
+        self.assertEqual(eventos[0]["requisicoes"], 25)
+        self.assertEqual(eventos[0]["etapa"], "GET inicial")
+
     def test_falha_preserva_outros_orgaos_exporta_parcial_e_nao_compara(self):
         portal = PortalSimulado(paralelo=True, falhar=2)
         with tempfile.TemporaryDirectory() as pasta, \
