@@ -1,11 +1,13 @@
 """Painel alternativo: coleta HTTP com trabalhadores e processamento MFE existente."""
 
+import argparse
 import os
 from queue import Empty, Queue
 import threading
 import time
 import tkinter as tk
 from tkinter import messagebox, ttk
+import sys
 
 import atualizador_MFE
 import config_manager
@@ -112,7 +114,7 @@ def iniciar():
                 "Etapa 2: Atualização MFE",
                 "Deseja usar os dados recém-extraídos para ATUALIZAR a planilha MFE agora?",
             ):
-                atualizador_MFE.atualizar_planilha_mfe(df)
+                atualizador_MFE.atualizar_planilha_mfe(df, classificacao_http=True)
             if messagebox.askyesno(
                 "Etapa 3: Match de Líderes",
                 "Deseja usar os dados recém-extraídos para CRUZAR LÍDERES (Minibios) agora?",
@@ -129,7 +131,7 @@ def iniciar():
         arquivo = atualizador_MFE.selecionar_arquivo_sici_interface()
         if arquivo:
             status("Atualizando Planilha MFE...")
-            atualizador_MFE.atualizar_planilha_mfe(arquivo)
+            atualizador_MFE.atualizar_planilha_mfe(arquivo, classificacao_http=True)
             status("Atualização MFE concluída!", "green")
         else:
             status("Operação cancelada.", "orange")
@@ -182,4 +184,11 @@ def iniciar():
 
 
 if __name__ == "__main__":
-    iniciar()
+    if "--diagnostico-http" in sys.argv:
+        parser = argparse.ArgumentParser(description="Coleta HTTP sem interface para comparar o executável e o terminal")
+        parser.add_argument("--diagnostico-http", action="store_true")
+        parser.add_argument("--orgao", help="Órgão para uma coleta curta de diagnóstico (ex.: GBP)")
+        args = parser.parse_args()
+        fluxo_http.coletar_extracao_http(orgao=args.orgao)
+    else:
+        iniciar()

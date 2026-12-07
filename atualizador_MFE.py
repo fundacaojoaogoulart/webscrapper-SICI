@@ -59,7 +59,7 @@ def selecionar_arquivo_sici_interface():
 
 
 # ---------------- LÓGICA PRINCIPAL ----------------
-def atualizar_planilha_mfe(dados_sici):
+def atualizar_planilha_mfe(dados_sici, classificacao_http=False):
     
     root = inicializar_tkinter()
     
@@ -201,11 +201,14 @@ def atualizar_planilha_mfe(dados_sici):
 
     # --- 3. MACHINE LEARNING (Predição em Lote) ---
     print("[*] Acionando a Inteligência Artificial para as Áreas de Negócio...")
-    areas_unicas_originais = df_sici['área'].fillna("").unique().tolist()
-    areas_negocio_previstas = area_negocio_ml.prever_area_negocio(areas_unicas_originais)
-    
-    # Cria um de-para do modelo: { "Área original": "Área Prevista ML" }
-    dic_ml_areas = dict(zip(areas_unicas_originais, areas_negocio_previstas))
+    if classificacao_http:
+        import classificacao_http as hibrido
+        # A regra manual e a regra de primeiro escalão dependem do órgão e do escalão.
+        classificacoes = hibrido.classificar(df_sici[['órgão', 'escalão', 'área']])
+    else:
+        areas_unicas_originais = df_sici['área'].fillna("").unique().tolist()
+        areas_negocio_previstas = area_negocio_ml.prever_area_negocio(areas_unicas_originais)
+        dic_ml_areas = dict(zip(areas_unicas_originais, areas_negocio_previstas))
 
     # --- 4. AVALIAÇÃO E INDEXAÇÃO SICI ---
     sici_keys = {}
@@ -215,7 +218,7 @@ def atualizar_planilha_mfe(dados_sici):
     if calcular_tercis and df_tercis is not None:
         dic_tercis = dict(zip(df_tercis['Assinatura_Norm'], df_tercis['Texto_Final_Tercis']))
         
-    for _, rs in df_sici.iterrows():
+    for indice, (_, rs) in enumerate(df_sici.iterrows()):
         org_original = str(rs.get('órgão', ''))
         org = normalizar(org_original)
         
@@ -255,7 +258,11 @@ def atualizar_planilha_mfe(dados_sici):
         macro_area_classificada = dic_macroareas.get(org, "")
         
         # Resgata a área classificada pela IA no Dicionário
-        area_negocio_classificada = dic_ml_areas.get(area_original, "")
+        detalhe_http = classificacoes.iloc[indice] if classificacao_http else None
+        area_negocio_classificada = (
+            hibrido.texto_mfe(detalhe_http) if classificacao_http
+            else dic_ml_areas.get(area_original, "")
+        )
 
         texto_tercis = ""
         if calcular_tercis:
@@ -275,12 +282,14 @@ def atualizar_planilha_mfe(dados_sici):
             "tipo_cargo": tipo_cargo_classificado,
             "macro_area": macro_area_classificada,
             "area_negocio": area_negocio_classificada,
+            "auditoria_http": detalhe_http,
             "texto_tercis": texto_tercis
         }
 
     # --- 5. PREPARAR DADOS PARA A PLANILHA NOVA ---
     novos_registros = [] 
 
+    auditoria_http = []
     for chave_si, dados_si in sici_keys.items():
         nova_linha = [""] * 13 
         nova_linha[1] = dados_si['orgao']  
@@ -298,6 +307,8 @@ def atualizar_planilha_mfe(dados_sici):
         nova_linha[12] = dados_si['titular']              # Coluna M 
         
         novos_registros.append(nova_linha)
+        if classificacao_http:
+            auditoria_http.append(dados_si["auditoria_http"])
 
     # --- 6. ATUALIZAÇÃO FÍSICA NO EXCEL ---
     import shutil
@@ -329,6 +340,26 @@ def atualizar_planilha_mfe(dados_sici):
                             
                 linha_alvo += 1
 
+        if classificacao_http:
+            nome_auditoria = "Auditoria Classificação HTTP"
+            if nome_auditoria in wb:
+                del wb[nome_auditoria]
+            auditoria = wb.create_sheet(nome_auditoria)
+            auditoria.append(["Linha MFE", "Órgão", "Escalão", "Área", "Classificação",
+                              "Origem", "Confiança", "Revisão humana", "Motivo"])
+            for linha, (registro, detalhe) in enumerate(zip(novos_registros, auditoria_http), start=2):
+                confianca = detalhe["confianca"]
+                auditoria.append([linha, registro[1], registro[2], registro[3], detalhe["classe"],
+                                  detalhe["origem"], None if pd.isna(confianca) else float(confianca), detalhe["revisao"],
+                                  detalhe["motivo"]])
+                auditoria.cell(linha, 7).number_format = "0.00%"
+                if detalhe["revisao"] == "Sim":
+                    auditoria.cell(linha, 8).fill = PatternFill(
+                        start_color=COR_ALERTA, end_color=COR_ALERTA, fill_type="solid"
+                    )
+            auditoria.freeze_panes = "A2"
+            auditoria.auto_filter.ref = auditoria.dimensions
+
         wb.save(arquivo_saida)
         print("\n[!] Planilha MFE Atualizada gerada com sucesso!")
         
@@ -340,7 +371,11 @@ def atualizar_planilha_mfe(dados_sici):
         return
 
     mensagem_resumo = f"Processo finalizado com sucesso!\n\n✅ Nova planilha '{arquivo_saida}' gerada com {len(novos_registros)} registros."
-    mensagem_resumo += f"\n\n⚙️ A coluna G (Área de Negócio) foi preenchida utilizando Inteligência Artificial."
+    mensagem_resumo += (
+        "\n\n⚙️ A coluna G foi preenchida com regras híbridas e modelo HTTP; consulte a aba Auditoria Classificação HTTP."
+        if classificacao_http else
+        "\n\n⚙️ A coluna G (Área de Negócio) foi preenchida utilizando Inteligência Artificial."
+    )
     
     if verificar_ordenadores:
         mensagem_resumo += f"\n⚙️ As colunas J e L foram validadas conforme a capacidade de alocar/gerir despesas para cada titular."

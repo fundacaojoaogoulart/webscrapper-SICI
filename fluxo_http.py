@@ -15,7 +15,7 @@ import config_manager
 from scraper_sici_http import CAMPOS, ColetorHTTP
 
 
-def coletar_extracao_http(progresso=None):
+def coletar_extracao_http(progresso=None, orgao=None):
     """Coleta a administração direta e salva apenas dados completos; registra tempos por etapa."""
     pasta = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
     diagnostico = pasta / f"sici_http_diagnostico_{datetime.now():%Y%m%d_%H%M%S_%f}.jsonl"
@@ -36,11 +36,12 @@ def coletar_extracao_http(progresso=None):
 
         config = Path(config_manager.CONFIG_FILE)
         avisar({"evento": "inicio", "modo": "exe" if getattr(sys, "frozen", False) else "python",
-               "python": sys.version.split()[0], "administracao": "direta", "trabalhadores": 4,
+               "python": sys.version.split()[0], "administracao": "direta", "orgao": orgao,
+               "trabalhadores": 4,
                "config_sha256": hashlib.sha256(config.read_bytes()).hexdigest() if config.exists() else None})
         coletor = ColetorHTTP(progresso=avisar)
         try:
-            coletor.coletar(administracao="direta", trabalhadores=4)
+            coletor.coletar(orgao=orgao, administracao="direta", trabalhadores=4)
             if not coletor.resultados:
                 raise RuntimeError("Coleta HTTP concluída sem registros.")
             if not coletor.orgaos or any(orgao["status"] != "concluida" for orgao in coletor.orgaos):

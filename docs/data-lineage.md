@@ -15,7 +15,9 @@ Este documento descreve como as informações chegam ao sistema, são processada
 
 O diagrama abaixo representa o painel Selenium original. No painel alternativo `painel_http.py`, `fluxo_http.coletar_extracao_http()` usa `ColetorHTTP.coletar(administracao="direta", trabalhadores=4)` antes das mesmas perguntas e chamadas a `atualizar_planilha_mfe()` e `cruzar_planilhas()`. A entrega é um DataFrame com `órgão`, `escalão`, `área`, `cargo`, `titular` e `data_extracao`, como no Selenium: competências e seus campos de status não entram no MFE. O painel só publica `sici_extracao_AAAAMMDD_HHMMSS_microssegundos.xlsx` e prossegue após todos os órgãos concluírem; falhas ou coleta vazia interrompem o fluxo, sem produzir MFE a partir de registros parciais.
 
-O arquivo `sici_http_diagnostico_*.jsonl` ao lado do executável registra apenas metadados de andamento (tempos, órgão, status, número de registros/requisições e erros); não é entrada para o MFE nem armazena titulares/competências. Ele também é produzido quando não há planilha final por falha da coleta.
+O arquivo `sici_http_diagnostico_*.jsonl` ao lado do executável registra metadados de andamento (tempos, órgão, status, número de registros/requisições e erros). Quando uma resposta não contém a árvore do SICI ou `__VIEWSTATE`, registra ainda metadados da resposta (status HTTP, URL final, tipo/tamanho/hash do corpo, título, presença dos dois elementos e primeiros IDs), sem gravar o HTML bruto, titulares ou competências. Não é entrada para o MFE e também é produzido quando não há planilha final por falha da coleta.
+
+**Classificação experimental somente no painel HTTP:** ao atualizar a MFE pelo painel `painel_http.py` (inclusive pela opção offline), `atualizador_MFE.atualizar_planilha_mfe(..., classificacao_http=True)` aplica `classificacao_http.py` a cada linha de órgão, escalão e área, sem agrupar áreas homônimas de órgãos diferentes. A coluna G usa, nesta ordem, primeiro escalão → `Administrativo`, termo técnico-operacional no nome da área → `Técnico-Operacional`, par exato órgão + área com rótulo único em `modelo_http/base_manual_areas.xlsx`, ou previsão pelo SVM calibrado `modelo_http/modelo_svm_nome_completo.pkl`. A cópia da base manual contém somente as colunas de regras das abas classificadas do projeto de origem, sem as abas de extração com titulares; preserva os pares e os rótulos conflitantes. Regras manuais conflitantes seguem para ML e exigem revisão; confiança do ML abaixo de 70% também exige revisão. Nomes vazios/inválidos ficam sem classe e são sinalizados para revisão. A aba `Auditoria Classificação HTTP` acompanha as linhas finais da MFE com classe, origem, confiança, revisão e motivo. O painel Selenium e a execução direta do atualizador continuam com o modelo legado e o limiar de 75%.
 
 ```mermaid
 flowchart TB
@@ -76,7 +78,7 @@ org|escalão|área|cargo|titular_normalizado
 
 ### Lógica de negócio do ML (Área de Negócio)
 
-- `prever_area_negocio()` (`area_negocio_ml.py:85-114`) carrega `model_fjg.pkl` e `vectorizer_fjg.pkl`, limpa a área (minúsculas, remove pontuação e stopwords) e prediz a área de negócio.
+- No fluxo Selenium, `prever_area_negocio()` (`area_negocio_ml.py:85-114`) carrega `model_fjg.pkl` e `vectorizer_fjg.pkl`, limpa a área (minúsculas, remove pontuação e stopwords) e prediz a área de negócio. O painel HTTP usa o classificador híbrido descrito acima e passa o nome completo da área ao pipeline, sem pré-processamento externo.
 - Se a confiança máxima for **inferior a 75%**, o valor retornado é prefixado com `⚠️ REVISÃO MANUAL (XX% de Confiança): …` (`area_negocio_ml.py:101-108`). Esse prefixo dispara destaque amarelo na célula G ao escrever (`atualizador_MFE.py:324-326`).
 - Se os modelos não forem encontrados, a área de negócio fica vazia (`area_negocio_ml.py:64-66,90-91`).
 

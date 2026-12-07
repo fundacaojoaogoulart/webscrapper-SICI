@@ -1,0 +1,50 @@
+{
+  "modelo": "LinearSVC calibrado",
+  "calibracao": {
+    "metodo": "sigmoid",
+    "folds": 3,
+    "agrupamento": "qualidade_area",
+    "ensemble": false
+  },
+  "avaliacao_oof": {
+    "metodo": "3 folds externos por qualidade; 3 internos para calibração sigmoide",
+    "casos": 1145,
+    "acuracia": 0.8061135371179039,
+    "log_loss": 0.559599626634349,
+    "automaticos_70": 891,
+    "revisao_70": 254,
+    "acuracia_automaticos": 0.8888888888888888,
+    "nota": "Avaliação exploratória: C já escolhido em experimentos anteriores; não é teste independente."
+  },
+  "limiar_revisao": 0.7,
+  "regra_revisao": "confianca < 0.70; nomes vazios também exigem revisão",
+  "entrada": "area (nome completo da área/unidade)",
+  "normalizacao": "interno ao pipeline (modelo_areas.normalizar)",
+  "C": 0.25,
+  "class_weight": "balanced",
+  "max_iter": 10000,
+  "random_state": 42,
+  "grupos_ajuste": 1145,
+  "classes": [
+    "Administrativo",
+    "Comunicação e Relacionamento com o Cidadão",
+    "Financeiro",
+    "Jurídico",
+    "Tecnologias da Informação",
+    "Técnico-Operacional"
+  ],
+  "distribuicao_classes": {
+    "Técnico-Operacional": 624,
+    "Administrativo": 277,
+    "Comunicação e Relacionamento com o Cidadão": 84,
+    "Financeiro": 74,
+    "Jurídico": 49,
+    "Tecnologias da Informação": 37
+  },
+  "arquivo": "modelo_svm_nome_completo.pkl",
+  "divisao_origem": "resultados\\professor\\divisao_base_completa.csv",
+  "sha256_divisao": "1acdc306ed0e81f30410bd343245f6e5cc50dbee8331ef57479186ea2fafd322",
+  "gerado_em": "2026-10-09T13:22:34.194805+00:00",
+  "uso": "import joblib, pandas; p = joblib.load('modelo/modelo_svm_nome_completo.pkl'); probabilidades = p.predict_proba(pandas.DataFrame({'area': ['Casa Militar do Prefeito']}))",
+  "nota": "A base inclui os 932 grupos de desenvolvimento e os 213 de teste já avaliados; o teste não serve mais como avaliação independente deste artefato. O pipeline completo e o calibrador estão neste único PKL; não depende do PKL anterior. Probabilidades são estimativas, não garantias de acerto. A calibração pode mudar a classe prevista."
+}

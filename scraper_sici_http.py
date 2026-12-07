@@ -23,6 +23,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import datetime
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -135,6 +136,12 @@ class ColetorHTTP:
                 resposta = self.sessao.get(URL, timeout=self.timeout)
             else:
                 resposta = self.sessao.post(URL, data=dados, timeout=self.timeout)
+            if not resposta.ok:
+                self._avisar_progresso(
+                    "resposta_http_erro", orgao=self.orgao_atual,
+                    etapa=self.etapa_atual, status_http=resposta.status_code,
+                    url_final=resposta.url,
+                )
             resposta.raise_for_status()
         finally:
             self.requisicoes += 1
@@ -146,8 +153,28 @@ class ColetorHTTP:
                     segundos_requisicao=round(duracao, 3), etapa=self.etapa_atual,
                 )
         pagina = BeautifulSoup(resposta.content, "html.parser")
-        if pagina.find(id=ARVORE) is None or pagina.find("input", attrs={"name": "__VIEWSTATE"}) is None:
-            raise RuntimeError("Resposta não contém a árvore/estado esperado do SICI.")
+        arvore_presente = pagina.find(id=ARVORE) is not None
+        viewstate_presente = pagina.find("input", attrs={"name": "__VIEWSTATE"}) is not None
+        if not arvore_presente or not viewstate_presente:
+            # Não gravar HTML bruto: o formulário pode conter VIEWSTATE e dados pessoais.
+            titulo = pagina.title.get_text(" ", strip=True)[:160] if pagina.title else None
+            resumo = {
+                "orgao": self.orgao_atual, "etapa": self.etapa_atual,
+                "status_http": resposta.status_code, "url_final": resposta.url,
+                "content_type": resposta.headers.get("Content-Type"),
+                "tamanho_bytes": len(resposta.content),
+                "sha256_corpo": hashlib.sha256(resposta.content).hexdigest(),
+                "titulo": titulo, "arvore_presente": arvore_presente,
+                "viewstate_presente": viewstate_presente,
+                "ids_iniciais": [tag.get("id") for tag in pagina.find_all(id=True, limit=12)],
+                "redirecionamentos": [r.status_code for r in resposta.history],
+            }
+            self._avisar_progresso("resposta_inesperada", **resumo)
+            raise RuntimeError(
+                "Resposta não contém a árvore/estado esperado do SICI "
+                f"(HTTP {resposta.status_code}, árvore={arvore_presente}, "
+                f"__VIEWSTATE={viewstate_presente}, título={titulo!r})."
+            )
         self.pagina = pagina
 
     def formulario(self):
