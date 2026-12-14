@@ -2,7 +2,22 @@
 
 📐 **Documentação para desenvolvedores:** [arquitetura, fluxo de dados e sequência](docs/index.md).
 
-## Documentação técnica local
+## Documentação
+
+É necessário ter o python instalado e o repositório baixado no ambiente que será rodado os comandos.
+
+Configure o ambiente para rodar a documentação (necessário uma única vez):
+
+```python
+python -m venv .venv-docs
+.\.venv-docs\Scripts\python.exe -m pip install -r requirements-docs.txt
+```
+
+E sempre que quiser ver a documentação rode:
+
+```python
+.\.venv-docs\Scripts\python.exe -m mkdocs serve --dev-addr 127.0.0.1:8000
+```
 
 ```powershell
 python -m pip install -r requirements-docs.txt
