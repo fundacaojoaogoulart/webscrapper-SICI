@@ -19,7 +19,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 STATE = ROOT / '.docs-update'
 SENSITIVE = re.compile(r'(?i)(^|/)(\.env(\.|$)|.*(secret|credential|token|private.key|service.account).*)')
-SAFE_CODE_EXT = {'.py', '.js', '.jsx', '.ts', '.tsx', '.java', '.gs', '.json', '.yaml', '.yml', '.sql', '.html', '.css', '.md'}
+SAFE_CODE_EXT = {'.py', '.js', '.jsx', '.ts', '.tsx', '.java', '.gs', '.json', '.yaml', '.yml', '.sql', '.html', '.css', '.md', '.ps1', '.toml'}
+SAFE_TEXT_FILES = {'config.txt', 'requirements.txt', 'requirements-http.txt', 'requirements-docs.txt'}
 MAX_FILE_DIFF = 9000
 MAX_TOTAL_DIFF = 28000
 MAX_CONTEXT = 50000
@@ -33,7 +34,7 @@ def allowed(path):
     p = Path(path)
     return (not p.is_absolute() and '..' not in p.parts and
             not SENSITIVE.search(path.replace('\\', '/')) and
-            p.suffix.lower() in SAFE_CODE_EXT and
+            (p.suffix.lower() in SAFE_CODE_EXT or path in SAFE_TEXT_FILES) and
             not path.startswith(('.docs/', '.docs-update/', 'mkdoc-site/', 'node_modules/')))
 
 

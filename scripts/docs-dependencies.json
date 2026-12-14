@@ -26,7 +26,7 @@
       "reason": "Cruzamentos de lideranças e seus arquivos de entrada e saída."
     },
     {
-      "globs": ["src/sici/interface/*.py", "painel_principal.py", "painel_http.py", "scripts/build-*.ps1", "requirements.txt", "requirements-http.txt"],
+      "globs": ["src/sici/interface/*.py", "painel_principal.py", "painel_http.py", "scripts/build-*.ps1", "requirements.txt", "requirements-http.txt", "pyproject.toml"],
       "documents": ["docs/architecture.md", "docs/data-lineage.md"],
       "decision": "review_ai",
       "reason": "Orquestração, distribuição e dependências do aplicativo."
@@ -36,6 +36,12 @@
       "documents": ["docs/data-lineage.md"],
       "decision": "manual_review",
       "reason": "Schemas de planilha e modelos binários exigem confirmação humana antes de documentar comportamento."
+    },
+    {
+      "globs": ["scripts/docs-*.py", "scripts/docs-*.ps1", "AGENTS.md", "readme.md"],
+      "documents": ["docs/documentation-maintenance.md", "docs/index.md"],
+      "decision": "review_ai",
+      "reason": "Comandos e capacidades do fluxo local de documentacao."
     },
     {
       "globs": ["mkdocs.yml", "requirements-docs.txt", "docs/**", "docs/assets/**", "docs/diagramas/**"],

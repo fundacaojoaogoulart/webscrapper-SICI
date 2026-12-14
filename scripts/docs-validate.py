@@ -140,11 +140,12 @@ def main(argv=None) -> int:
     repo = Path(args.repo).resolve()
     issues = validate(repo)
     if args.build or args.visual:
-        if not shutil.which('mkdocs'):
+        import importlib.util
+        if importlib.util.find_spec('mkdocs') is None:
             issues.append('mkdocs executable not installed (install mkdocs-material)')
         elif not issues:
             proc = subprocess.run(
-                ['mkdocs', 'build', '--strict'], cwd=repo, capture_output=True, text=True,
+                [sys.executable, '-m', 'mkdocs', 'build', '--strict'], cwd=repo, capture_output=True, text=True,
                 env={**os.environ, 'NO_MKDOCS_2_WARNING': 'true'},
             )
             if proc.returncode:
