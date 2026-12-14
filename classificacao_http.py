@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 from modelo_areas import carregar_planilha, normalizar
+from caminhos import recurso as localizar_recurso
 
 
 LIMIAR_REVISAO = 0.70
@@ -40,13 +41,9 @@ PADRAO_TECNICO_OPERACIONAL = re.compile(
 
 def recurso(nome):
     """Recursos editáveis externos têm prioridade sobre os embutidos no .exe."""
-    pasta = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
-    candidatos = [pasta / nome]
-    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
-        candidatos.append(Path(sys._MEIPASS) / nome)
-    for candidato in candidatos:
-        if candidato.is_file():
-            return candidato
+    candidato = localizar_recurso(nome)
+    if candidato.is_file():
+        return candidato
     raise FileNotFoundError(f"Recurso da classificação HTTP não encontrado: {nome}")
 
 

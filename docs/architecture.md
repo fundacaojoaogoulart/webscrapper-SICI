@@ -61,6 +61,7 @@ flowchart TB
 | `match_lideres.py` | cruza lideranças (LC/PRLF) com o SICI | SICI + base de nomes | `planilha_cruzamento_PLC/PRLF.xlsx` |
 | `gestores_equipes.py` | painel independente CGGI (gestores/ordenadores) | SICI + base CGGI | `resultado_cruzamento_{tarefa}.xlsx` |
 | `config_manager.py` | cria e lê `config.txt` | `config.txt` | dicionários/listas |
+| `caminhos.py` | centraliza a localização de recursos, configuração e saídas em Python e no executável | nome do recurso ou categoria de saída | caminho local |
 
 ### Relação entre scraping, regras, planilhas e executável
 
@@ -99,7 +100,7 @@ A sequência acima mostra o caminho em que o usuário aceita as duas etapas opci
 
 ### A partir do `.exe` (ou de `python painel_principal.py`)
 
-1. O módulo garante a existência de `config.txt` ao lado do executável (`painel_principal.py:12`).
+1. O módulo garante a existência de `config.txt` na raiz do projeto em Python ou ao lado do executável (`config_manager.CONFIG_FILE`).
 2. A janela Tkinter é montada com 5 botões (`painel_principal.py:96-126`).
 3. Cada botão dispara uma rotina:
    - **Raspagem web** → `executar_raspagem_completa()` inicia `iniciar_raspagem()` em uma thread (`painel_principal.py:14-26`).
@@ -124,7 +125,22 @@ A sequência acima mostra o caminho em que o usuário aceita as duas etapas opci
 - **Interpretado:** `python painel_principal.py` (ou os módulos individuais, cada um com `if __name__ == "__main__"`).
 - **Compilado:** executável gerado por PyInstaller (ver abaixo).
 - **Painel HTTP:** `python painel_http.py` (ou executável independente gerado por `gerar exe http.txt`); reutiliza o mesmo atualizador e as rotinas de lideranças, sem importar Selenium.
-- **Configuração:** `config.txt` é criado automaticamente com padrões se ausente (`config_manager.py:187-191`) e deve permanecer editável ao lado do executável.
+- **Configuração:** `config.txt` é criado automaticamente com padrões se ausente e permanece editável na raiz do projeto em Python ou ao lado do executável. `config_manager.CONFIG_FILE` usa `caminhos.pasta_aplicacao()`; o painel abre esse caminho, independentemente do diretório corrente.
+
+### Contrato de recursos e saídas locais
+
+`caminhos.py` centraliza os caminhos sem alterar as regras de classificação ou os formatos das planilhas. A busca de recursos admite substituições na raiz da aplicação, o template em `resources/templates/` e os recursos dos modelos legado e HTTP (estes em `resources/models/http/`), mantendo compatibilidade com a disposição antiga dos arquivos. `atualizador_MFE.py` resolve `MFE_Base.xlsx` por `recurso()`; `classificacao_http.py` também delega a localização a esse helper e mantém prioridade dos recursos externos editáveis sobre os embutidos. No modelo legado, `area_negocio_ml.obter_caminho()` usa `recurso(..., embutido_primeiro=True)`, preservando a preferência pelo recurso embutido no executável.
+
+| Categoria (`pasta_saida`) | Python, relativo à raiz do projeto | Executável, relativo à pasta do `.exe` |
+|---|---|---|
+| `extracoes` | `data/extracoes/` | própria pasta do `.exe` |
+| `resultados` | `data/resultados/` | própria pasta do `.exe` |
+| `logs` | `data/logs/` | própria pasta do `.exe` |
+| `http` | `data/http/` | `resultados_http/` |
+
+Extrações dos painéis (inclusive `sici_parcial.xlsx`) usam `extracoes`; MFE, cruzamentos e o relatório intermediário de tercis usam `resultados`; diagnósticos do painel HTTP usam `logs`. A CLI experimental `scraper_sici_http.py` usa `http` por padrão, mas `--saida-dir` continua permitindo escolher outro destino. Os módulos Python permanecem na raiz nesta etapa; não há migração para `src/`.
+
+Evidências no diff revisado: chamadas a `pasta_saida()` em `scraper_sici_nome.py`, `fluxo_http.py`, `atualizador_MFE.py`, `match_lideres.py`, `gestores_equipes.py`, `calculadora_tercis.py` e `scraper_sici_http.main()`; delegação a `recurso()` em `area_negocio_ml.py` e `classificacao_http.py`. A disposição dos recursos de `caminhos.py` segue o contrato informado nesta reorganização; o novo arquivo não tem seu conteúdo incluído no contexto de diff disponibilizado.
 
 ## Construção e distribuição do executável
 
@@ -136,17 +152,17 @@ pyinstaller --clean --onedir --windowed --noconfirm --collect-all selenium --col
 
 - **`--onedir`:** gera uma pasta com o `.exe` e as dependências; o `config.txt` fica editável fora do binário.
 - **Recursos embutidos (`--add-data`):** `model_fjg.pkl`, `vectorizer_fjg.pkl`, `MFE_Base.xlsx`, `config.txt`.
-- **Resolução de caminhos:** os módulos distinguem execução congelada (`sys.frozen`) e interpretada, buscando recursos em `sys._MEIPASS` (embutido) ou ao lado do executável (`sys.executable`) — ver `area_negocio_ml.py:22-51`, `atualizador_MFE.py:66-103`, `config_manager.py:6-11`.
+- **Resolução de caminhos:** centralizada em `caminhos.py`, distinguindo execução interpretada e congelada e os recursos externos/embutidos; ver o contrato de recursos e saídas acima. A compatibilidade de busca não altera, por si só, os comandos de empacotamento existentes.
 
 O comando alternativo está em `gerar exe http.txt`: usa o Python da `.venv-http` (dependências em `requirements-http.txt`, incluindo scikit-learn 1.7.2), `--onedir --windowed --name "Webscraper SICI HTTP"` e inclui `modelo_http/` (modelo calibrado, metadados e base manual), `modelo_areas.py`, base MFE, configuração e ícone, mas não coleta Selenium. O empacotamento HTTP combina `--collect-all scipy` com `--collect-submodules scipy._external.array_api_compat.numpy` para disponibilizar os imports dinâmicos necessários ao carregamento do modelo MFE, incluindo `scipy._external.array_api_compat.numpy.fft` no PYZ, pois a primeira opção sozinha copia `fft.py`, mas não inclui esse módulo no PYZ. A nova pasta de saída é `dist/http-hibrido/Webscraper SICI HTTP/`, separada de `dist/Webscraper SICI HTTP/` para preservar extrações anteriores; contém `.exe` e `_internal/`. Mantenha `config.txt` e `MFE_Base.xlsx` editáveis ao lado do `.exe`; `modelo_http/` externo, se existir, tem prioridade sobre a cópia embutida. O painel HTTP grava `sici_extracao_AAAAMMDD_HHMMSS_microssegundos.xlsx` somente após coleta completa, escrevendo antes em arquivo temporário. Não confundir com `iniciar_sici_http.py`, executável experimental de extração/comparação isolada, sem atualização do MFE.
 
 ### Diagnóstico de desempenho da coleta HTTP
 
-`fluxo_http.py` grava `sici_http_diagnostico_AAAAMMDD_HHMMSS_microssegundos.jsonl` ao lado do programa, inclusive quando a coleta falha. Cada linha tem horário e tempo decorrido: início (modo `.exe`/Python, versão Python, SHA-256 da configuração e órgão opcional), descoberta, início/fim de cada rodada, duração e número de requisições de cada tentativa por órgão, atividade a cada 25 requisições ou quando uma demora pelo menos 10 segundos, coleta e gravação final. Respostas HTTP com status de erro produzem `resposta_http_erro`; quando falta a árvore `ContentPlaceHolder1_ua_treeview` ou o campo `__VIEWSTATE`, `resposta_inesperada` registra status, URL final, tipo/tamanho/hash do corpo, título, redirecionamentos, presença dos elementos e primeiros IDs, sem gravar HTML bruto. O log não inclui nomes de titulares nem conteúdos das competências; `segundos_http` é a soma das requisições do órgão e pode ser maior que o tempo decorrido em concorrência. A janela `--windowed` não exibe os `print` do coletor; por isso o painel recebe os eventos por callback e fila.
+`fluxo_http.py` grava `sici_http_diagnostico_AAAAMMDD_HHMMSS_microssegundos.jsonl` em `data/logs/` no Python ou ao lado do `.exe`, inclusive quando a coleta falha. Cada linha tem horário e tempo decorrido: início (modo `.exe`/Python, versão Python, SHA-256 da configuração e órgão opcional), descoberta, início/fim de cada rodada, duração e número de requisições de cada tentativa por órgão, atividade a cada 25 requisições ou quando uma demora pelo menos 10 segundos, coleta e gravação final. Respostas HTTP com status de erro produzem `resposta_http_erro`; quando falta a árvore `ContentPlaceHolder1_ua_treeview` ou o campo `__VIEWSTATE`, `resposta_inesperada` registra status, URL final, tipo/tamanho/hash do corpo, título, redirecionamentos, presença dos elementos e primeiros IDs, sem gravar HTML bruto. O log não inclui nomes de titulares nem conteúdos das competências; `segundos_http` é a soma das requisições do órgão e pode ser maior que o tempo decorrido em concorrência. A janela `--windowed` não exibe os `print` do coletor; por isso o painel recebe os eventos por callback e fila.
 
 Para investigar diferença de tempo, compare esse diagnóstico com o JSON produzido por `python scraper_sici_http.py --administracao direta --trabalhadores 4` usando a mesma configuração, escopo e uma janela temporal próxima (a resposta do portal pode variar). Compare a duração da descoberta, os órgãos com mais `segundos_coleta`, tentativas/rodadas e o tempo de gravação; o tempo anterior à abertura do painel não é medido pelo diagnóstico. A conclusão da coleta não garante, por si só, que o portal retornou dados idênticos em momentos diferentes.
 
-Para comparar o mesmo fluxo HTTP no interpretador e no executável sem clicar no painel, use `python painel_http.py --diagnostico-http --orgao GBP` e `.\dist\Webscraper SICI HTTP\Webscraper SICI HTTP.exe --diagnostico-http --orgao GBP`. Sem `--orgao`, a coleta abrange toda a administração direta. O argumento é apenas diagnóstico: a execução normal sem ele continua abrindo o painel. Confira se `config.txt` está ao lado do `.exe`, não somente em `_internal`; compare `config_sha256` dos dois logs. Os arquivos de diagnóstico e as planilhas resultantes são gravados ao lado de cada programa.
+Para comparar o mesmo fluxo HTTP no interpretador e no executável sem clicar no painel, use `python painel_http.py --diagnostico-http --orgao GBP` e `.\dist\Webscraper SICI HTTP\Webscraper SICI HTTP.exe --diagnostico-http --orgao GBP`. Sem `--orgao`, a coleta abrange toda a administração direta. O argumento é apenas diagnóstico: a execução normal sem ele continua abrindo o painel. Confira se `config.txt` está ao lado do `.exe`, não somente em `_internal`; compare `config_sha256` dos dois logs. No Python, os diagnósticos ficam em `data/logs/` e as planilhas em `data/extracoes/`; no executável, ambos continuam ao lado do `.exe`.
 
 > **Externo não verificado.** O repositório contém o comando de empacotamento, mas não um arquivo `.spec` versionado (`.spec` está no `.gitignore`). Não é possível confirmar que um executável distribuído corresponda exatamente a este código.
 

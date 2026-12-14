@@ -37,6 +37,7 @@ import pandas as pd
 import requests
 
 import config_manager
+from caminhos import pasta_saida
 
 
 URL = "https://sici.rio.rj.gov.br/PAG/principal.aspx"
@@ -631,13 +632,15 @@ def main(argv=None):
                         help="Escopo da coleta (padrão: direta)")
     parser.add_argument("--comparar", type=Path, help="Excel original gerado pelo Selenium")
     parser.add_argument("--somente-comparar", type=Path, help="Excel HTTP existente; não acessa o portal")
-    pasta_app = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
-    parser.add_argument("--saida-dir", type=Path, default=pasta_app / "resultados_http")
+    parser.add_argument("--saida-dir", type=Path, default=None,
+                        help="Pasta de saída (Python: data/http; executável: resultados_http)")
     parser.add_argument("--timeout", type=float, default=30, help="Timeout HTTP em segundos (padrão: 30)")
     parser.add_argument("--trabalhadores", type=int, default=4, help="Órgãos simultâneos (padrão: 4; use 1 para execução serial)")
     parser.add_argument("--pausa-recuperacao", type=float, default=5,
                         help="Pausa em segundos entre rodadas de recuperação (padrão: 5)")
     args = parser.parse_args(argv)
+    if args.saida_dir is None:
+        args.saida_dir = pasta_saida("http")
     if args.timeout <= 0:
         parser.error("--timeout deve ser positivo")
     if args.trabalhadores < 1:

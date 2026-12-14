@@ -11,6 +11,7 @@ from tkinter import messagebox
 import os
 import atualizador_MFE
 import config_manager
+from caminhos import pasta_saida
 
 # 🔥 CONFIGURAÇÃO DO FILTRO 
 # PALAVRAS_IGNORADAS = [
@@ -296,7 +297,7 @@ def iniciar_raspagem():
 
             if i % 20 == 0 and len(resultados) > 0:
                 try:
-                    pd.DataFrame(resultados).to_excel("sici_parcial.xlsx", index=False)
+                    pd.DataFrame(resultados).to_excel(pasta_saida("extracoes") / "sici_parcial.xlsx", index=False)
                 except:
                     pass
 
@@ -325,11 +326,7 @@ def iniciar_raspagem():
             df = pd.DataFrame(resultados)
             df["data_extracao"] = data_extracao_str
             
-            import sys
-            if getattr(sys, 'frozen', False):
-                app_path = os.path.dirname(sys.executable)
-            else:
-                app_path = os.path.dirname(os.path.abspath(__file__))
+            app_path = str(pasta_saida("extracoes"))
             
             nome_arquivo_base = f"sici_extracao_{nome_arquivo_data}.xlsx"
             nome_arquivo = os.path.join(app_path, nome_arquivo_base)

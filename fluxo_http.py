@@ -13,12 +13,13 @@ import pandas as pd
 
 import config_manager
 from scraper_sici_http import CAMPOS, ColetorHTTP
+from caminhos import pasta_saida
 
 
 def coletar_extracao_http(progresso=None, orgao=None):
     """Coleta a administração direta e salva apenas dados completos; registra tempos por etapa."""
-    pasta = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
-    diagnostico = pasta / f"sici_http_diagnostico_{datetime.now():%Y%m%d_%H%M%S_%f}.jsonl"
+    pasta = pasta_saida("extracoes")
+    diagnostico = pasta_saida("logs") / f"sici_http_diagnostico_{datetime.now():%Y%m%d_%H%M%S_%f}.jsonl"
     inicio = time.perf_counter()
     trava_log = Lock()
     with diagnostico.open("w", encoding="utf-8") as log:

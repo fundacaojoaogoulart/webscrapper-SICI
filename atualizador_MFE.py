@@ -14,6 +14,7 @@ from tkinter import messagebox
 import area_negocio_ml # Módulo de Machine Learning
 import calculadora_tercis
 import config_manager
+from caminhos import pasta_aplicacao, pasta_saida, recurso
 
 # ---------------- CONFIGURAÇÕES ----------------
 NOME_ABA = "Todas as Funções (Editável)"
@@ -63,13 +64,10 @@ def atualizar_planilha_mfe(dados_sici, classificacao_http=False):
     
     root = inicializar_tkinter()
     
-    if getattr(sys, 'frozen', False):
-        app_path = os.path.dirname(sys.executable)
-    else:
-        app_path = os.path.dirname(os.path.abspath(__file__))
+    app_path = str(pasta_aplicacao())
         
-    arquivo_base = os.path.join(app_path, "MFE_Base.xlsx")
-    arquivo_saida = os.path.join(app_path, "MFE_Atualizada.xlsx")
+    arquivo_base = str(recurso("MFE_Base.xlsx"))
+    arquivo_saida = str(pasta_saida("resultados") / "MFE_Atualizada.xlsx")
     
     if not os.path.exists(arquivo_base):
         try:

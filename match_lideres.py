@@ -8,6 +8,7 @@ import os
 
 # ---------------- CONFIGURAÇÕES ----------------
 import sys
+from caminhos import pasta_saida
 
 if getattr(sys, 'frozen', False):
     app_path = os.path.dirname(sys.executable)
@@ -85,9 +86,9 @@ def cruzar_planilhas(dados_sici,tarefa = ""):
         return False
     
     if tarefa == "PLC":
-        ARQUIVO_C = "planilha_cruzamento_PLC.xlsx"
+        ARQUIVO_C = str(pasta_saida("resultados") / "planilha_cruzamento_PLC.xlsx")
     elif tarefa == "PRLF":
-        ARQUIVO_C = "planilha_cruzamento_PRLF.xlsx"
+        ARQUIVO_C = str(pasta_saida("resultados") / "planilha_cruzamento_PRLF.xlsx")
 
     # 🔥 PORTA DE VALIDAÇÃO: Verifica se as colunas obrigatórias existem antes de prosseguir
     if 'NOME' not in df_a.columns:

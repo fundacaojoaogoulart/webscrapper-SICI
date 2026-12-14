@@ -15,7 +15,7 @@ Este documento descreve como as informações chegam ao sistema, são processada
 
 O diagrama abaixo representa o painel Selenium original. No painel alternativo `painel_http.py`, `fluxo_http.coletar_extracao_http()` usa `ColetorHTTP.coletar(administracao="direta", trabalhadores=4)` antes das mesmas perguntas e chamadas a `atualizar_planilha_mfe()` e `cruzar_planilhas()`. A entrega é um DataFrame com `órgão`, `escalão`, `área`, `cargo`, `titular` e `data_extracao`, como no Selenium: competências e seus campos de status não entram no MFE. O painel só publica `sici_extracao_AAAAMMDD_HHMMSS_microssegundos.xlsx` e prossegue após todos os órgãos concluírem; falhas ou coleta vazia interrompem o fluxo, sem produzir MFE a partir de registros parciais.
 
-O arquivo `sici_http_diagnostico_*.jsonl` ao lado do executável registra metadados de andamento (tempos, órgão, status, número de registros/requisições e erros). Quando uma resposta não contém a árvore do SICI ou `__VIEWSTATE`, registra ainda metadados da resposta (status HTTP, URL final, tipo/tamanho/hash do corpo, título, presença dos dois elementos e primeiros IDs), sem gravar o HTML bruto, titulares ou competências. Não é entrada para o MFE e também é produzido quando não há planilha final por falha da coleta.
+O arquivo `sici_http_diagnostico_*.jsonl`, em `data/logs/` no Python ou ao lado do executável, registra metadados de andamento (tempos, órgão, status, número de registros/requisições e erros). Quando uma resposta não contém a árvore do SICI ou `__VIEWSTATE`, registra ainda metadados da resposta (status HTTP, URL final, tipo/tamanho/hash do corpo, título, presença dos dois elementos e primeiros IDs), sem gravar o HTML bruto, titulares ou competências. Não é entrada para o MFE e também é produzido quando não há planilha final por falha da coleta.
 
 **Classificação experimental somente no painel HTTP:** ao atualizar a MFE pelo painel `painel_http.py` (inclusive pela opção offline), `atualizador_MFE.atualizar_planilha_mfe(..., classificacao_http=True)` aplica `classificacao_http.py` a cada linha de órgão, escalão e área, sem agrupar áreas homônimas de órgãos diferentes. A coluna G usa, nesta ordem, primeiro escalão → `Administrativo`, termo técnico-operacional no nome da área → `Técnico-Operacional`, par exato órgão + área com rótulo único em `modelo_http/base_manual_areas.xlsx`, ou previsão pelo SVM calibrado `modelo_http/modelo_svm_nome_completo.pkl`. A cópia da base manual contém somente as colunas de regras das abas classificadas do projeto de origem, sem as abas de extração com titulares; preserva os pares e os rótulos conflitantes. Regras manuais conflitantes seguem para ML e exigem revisão; confiança do ML abaixo de 70% também exige revisão. Nomes vazios/inválidos ficam sem classe e são sinalizados para revisão. A aba `Auditoria Classificação HTTP` acompanha as linhas finais da MFE com classe, origem, confiança, revisão e motivo. O painel Selenium e a execução direta do atualizador continuam com o modelo legado e o limiar de 75%.
 
@@ -226,7 +226,7 @@ A documentação **não** enumera cada entrada do de-para — a fonte funcional 
 
 ### B. `config.txt` (manual)
 
-Arquivo de texto editado pelo usuário (`config_manager.py` o cria com padrões na primeira execução). Seções:
+Arquivo de texto editado pelo usuário (`config_manager.py` o cria com padrões na primeira execução). Fica na raiz do projeto em Python ou ao lado do `.exe`, conforme `caminhos.pasta_aplicacao()`; o botão de edição usa `config_manager.CONFIG_FILE`, não um caminho relativo ao diretório corrente. Seções:
 
 | Seção | Conteúdo | Consumidor |
 |---|---|---|
@@ -239,6 +239,8 @@ Arquivo de texto editado pelo usuário (`config_manager.py` o cria com padrões 
 ### C. `MFE_Base.xlsx` (manual)
 
 Modelo da planilha de Mapeamento de Funções Estratégicas. Possui 7 abas (`LEIA-ME`, `Todas as Funções (Editável)`, `Notas Médias`, `Cargos Classificados na Reunião`, `Cálculo`, `Menu de Listas Suspensas`, `PREMISSAS`). A aba **`Todas as Funções (Editável)`** tem 13 colunas (A–M) e é a única regravada pelo sistema.
+
+O atualizador localiza a base por `caminhos.recurso("MFE_Base.xlsx")`: o contrato de recursos admite substituição na raiz da aplicação, `resources/templates/` e a disposição legada. Os recursos dos classificadores também passam pelo helper central (modelos HTTP em `resources/models/http/`, com compatibilidade legada). Recursos HTTP externos editáveis têm prioridade sobre os embutidos; o modelo legado solicita `embutido_primeiro=True`. Essa reorganização muda a localização das entradas, não os limiares, rótulos ou regras descritos nesta página. O conteúdo do novo `caminhos.py` não está no contexto de diff revisado; a disposição dos recursos segue o contrato informado nesta etapa. Consulte o [contrato de caminhos na arquitetura](architecture.md#contrato-de-recursos-e-saidas-locais).
 
 ### D. Bases externas (manuais, opcionais)
 
@@ -287,6 +289,17 @@ Modelo da planilha de Mapeamento de Funções Estratégicas. Possui 7 abas (`LEI
 | Minibios / Liderança Feminina | primeira | `NOME` (e opcional `CODIGO_LC`) | cruzamento de lideranças |
 
 ### Saídas
+
+Os nomes abaixo são preservados; `caminhos.pasta_saida()` separa os destinos padrão. No Python, os caminhos são relativos à raiz do projeto, não ao diretório corrente. No executável, as saídas dos painéis continuam ao lado do `.exe`.
+
+| Grupo de saídas | Python | Executável |
+|---|---|---|
+| Extrações dos painéis Selenium/HTTP e `sici_parcial.xlsx` | `data/extracoes/` | pasta do `.exe` |
+| `MFE_Atualizada.xlsx`, cruzamentos PLC/PRLF/CGGI e `Relatorio_Intermediario_Tercis.xlsx` | `data/resultados/` | pasta do `.exe` |
+| Diagnóstico `sici_http_diagnostico_*.jsonl` do painel HTTP | `data/logs/` | pasta do `.exe` |
+| Extração/comparação da CLI experimental `scraper_sici_http.py` | `data/http/` | `resultados_http/` ao lado do `.exe` |
+
+Na CLI experimental, `--saida-dir` substitui o destino padrão. A separação de pastas não move automaticamente arquivos anteriores nem altera a seleção manual de bases/extrações offline. Evidências: chamadas a `pasta_saida()` nos scrapers, em `fluxo_http.py`, no atualizador, nos cruzamentos e no helper de tercis, conforme o diff revisado.
 
 | Arquivo | Conteúdo | Como é gerado |
 |---|---|---|

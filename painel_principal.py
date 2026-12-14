@@ -79,7 +79,7 @@ def abrir_config_palavras():
     """Abre o arquivo config.txt"""
     config_manager.garantir_config_existe()
     try:
-        os.startfile("config.txt")
+        os.startfile(config_manager.CONFIG_FILE)
     except Exception as e:
         messagebox.showerror("Erro", f"Não foi possível abrir o arquivo config.txt:\n{e}")
 

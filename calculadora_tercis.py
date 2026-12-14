@@ -3,6 +3,7 @@ import numpy as np
 import unicodedata
 import os
 import re
+from caminhos import pasta_saida
 
 def normalizar_nome(texto):
     """Padroniza os nomes e colunas ignorando acentos, maiúsculas e espaços extras."""
@@ -123,7 +124,7 @@ def cruzar_sici_com_tercis(caminho_sici, caminho_empenhos, caminho_saida):
     3. Faz o LEFT JOIN e salva.
     """
     df_empenhos_agrupados = gerar_dataframe_empenhos(caminho_empenhos)
-    nome_intermediario = "Relatorio_Intermediario_Tercis.xlsx"
+    nome_intermediario = str(pasta_saida("resultados") / "Relatorio_Intermediario_Tercis.xlsx")
     df_empenhos_agrupados[['Nome_Original', 'Valor_Total_Empenhado', 'Qtd_Empenhos', 'Texto_Final_Tercis']].to_excel(nome_intermediario, index=False)
     
     df_sici = pd.read_excel(caminho_sici)

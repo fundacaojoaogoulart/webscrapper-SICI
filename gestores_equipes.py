@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import filedialog
 from tkinter import messagebox
 import os
+from caminhos import pasta_saida
 
 # ---------------- UTILITÁRIOS ----------------
 def normalizar_nome(texto):
@@ -37,7 +38,7 @@ def cruzar_planilhas(dados_sici, tarefa=""):
     print(f"[*] Iniciando cruzamento para: {tarefa}")
     
     # Define o nome do arquivo de saída com base na tarefa
-    arquivo_saida = f"resultado_cruzamento_{tarefa}.xlsx"
+    arquivo_saida = str(pasta_saida("resultados") / f"resultado_cruzamento_{tarefa}.xlsx")
     
     try:
         planilha_a = selecionar_planilha()

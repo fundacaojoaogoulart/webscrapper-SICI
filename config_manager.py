@@ -2,11 +2,9 @@ import os
 import sys
 import re
 import unicodedata
+from caminhos import pasta_aplicacao
 
-if getattr(sys, 'frozen', False):
-    app_path = os.path.dirname(sys.executable)
-else:
-    app_path = os.path.dirname(os.path.abspath(__file__))
+app_path = str(pasta_aplicacao())
 
 CONFIG_FILE = os.path.join(app_path, "config.txt")
 

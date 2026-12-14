@@ -16,7 +16,7 @@ class FluxoHTTPTest(unittest.TestCase):
         self.pasta = tempfile.TemporaryDirectory()
         self.addCleanup(self.pasta.cleanup)
         self.caminho = Path(self.pasta.name)
-        patch_arquivo = patch.object(fluxo_http, "__file__", str(self.caminho / "fluxo_http.py"))
+        patch_arquivo = patch.object(fluxo_http, "pasta_saida", return_value=self.caminho)
         patch_arquivo.start()
         self.addCleanup(patch_arquivo.stop)
         patch_frozen = patch.object(fluxo_http.sys, "frozen", False, create=True)
