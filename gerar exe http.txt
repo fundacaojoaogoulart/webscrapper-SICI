@@ -8,5 +8,7 @@
 # O modelo HTTP e a base manual estão embutidos em _internal\modelo_http;
 # uma pasta modelo_http junto do .exe pode sobrescrevê-los para atualização.
 # A versão Selenium (gerar exe.txt / painel_principal.py) não é alterada.
+# Colete também scipy e explicite array_api_compat.numpy (incluindo fft): seus imports dinâmicos
+# são necessários ao carregar o modelo de classificação da MFE no executável.
 
-.\.venv-http\Scripts\python.exe -m PyInstaller --clean --onedir --windowed --noconfirm --distpath "dist\http-hibrido" --workpath "build\http-hibrido" --name "Webscraper SICI HTTP" --collect-all sklearn --hidden-import modelo_areas --add-data "modelo_http;modelo_http" --add-data "MFE_Base.xlsx;." --add-data "config.txt;." --icon=icon.ico painel_http.py
+.\.venv-http\Scripts\python.exe -m PyInstaller --clean --onedir --windowed --noconfirm --distpath "dist\http-hibrido" --workpath "build\http-hibrido" --name "Webscraper SICI HTTP" --collect-all sklearn --collect-all scipy --collect-submodules scipy._external.array_api_compat.numpy --hidden-import modelo_areas --add-data "modelo_http;modelo_http" --add-data "MFE_Base.xlsx;." --add-data "config.txt;." --icon=icon.ico painel_http.py
