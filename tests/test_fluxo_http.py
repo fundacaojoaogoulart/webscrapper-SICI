@@ -38,7 +38,7 @@ class FluxoHTTPTest(unittest.TestCase):
         df, caminho = fluxo_http.coletar_extracao_http(progresso=eventos.append)
 
         self.classe_coletor.assert_called_once_with(progresso=ANY)
-        self.coletor.coletar.assert_called_once_with(administracao="direta", trabalhadores=4)
+        self.coletor.coletar.assert_called_once_with(orgao=None, administracao="direta", trabalhadores=4)
         self.coletor.sessao.close.assert_called_once()
         self.assertEqual(
             list(df.columns),

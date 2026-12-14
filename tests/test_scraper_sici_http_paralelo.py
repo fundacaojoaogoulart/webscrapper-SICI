@@ -74,7 +74,12 @@ class PortalSimulado:
                     <span id="ContentPlaceHolder1_lblNomeUnidadeGestaoSelecionada">AREA{selecionado}</span>
                     <span id="ContentPlaceHolder1_lblCargo">Cargo</span>
                     <span id="ContentPlaceHolder1_lblTitular">Titular</span></form>'''
-                return SimpleNamespace(content=html.encode(), raise_for_status=lambda: None)
+                return SimpleNamespace(
+                    content=html.encode(), ok=True, status_code=200,
+                    url="https://sici.rio.rj.gov.br/PAG/principal.aspx",
+                    headers={"Content-Type": "text/html"}, history=[],
+                    raise_for_status=lambda: None,
+                )
 
             def get(self, url, timeout):
                 return self.resposta()
