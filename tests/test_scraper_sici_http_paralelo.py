@@ -12,7 +12,7 @@ from unittest.mock import patch
 import pandas as pd
 import requests
 
-from scraper_sici_http import ARVORE, ColetorHTTP, main
+from sici.extracao.scraper_sici_http import ARVORE, ColetorHTTP, main
 
 
 class PortalSimulado:
@@ -138,7 +138,7 @@ class PortalSimulado:
 
 class ParalelismoTest(unittest.TestCase):
     def coletar(self, portal, trabalhadores):
-        with patch("scraper_sici_http.requests.Session", side_effect=portal.sessao):
+        with patch("sici.extracao.scraper_sici_http.requests.Session", side_effect=portal.sessao):
             coletor = ColetorHTTP(ignoradas=[])
             try:
                 coletor.coletar(trabalhadores=trabalhadores, pausa_recuperacao=0)
@@ -165,7 +165,7 @@ class ParalelismoTest(unittest.TestCase):
     def test_progresso_indica_orgaos_rodadas_e_tempos_sem_titulares(self):
         eventos = []
         portal = PortalSimulado(falhar=2, falhar_uma_vez=True)
-        with patch("scraper_sici_http.requests.Session", side_effect=portal.sessao):
+        with patch("sici.extracao.scraper_sici_http.requests.Session", side_effect=portal.sessao):
             coletor = ColetorHTTP(ignoradas=[], progresso=eventos.append)
             try:
                 coletor.coletar(trabalhadores=4, pausa_recuperacao=0)
@@ -181,7 +181,7 @@ class ParalelismoTest(unittest.TestCase):
 
     def test_atividade_periodica_reporta_etapa_sem_dados_pessoais(self):
         eventos = []
-        with patch("scraper_sici_http.requests.Session", side_effect=PortalSimulado().sessao):
+        with patch("sici.extracao.scraper_sici_http.requests.Session", side_effect=PortalSimulado().sessao):
             coletor = ColetorHTTP(ignoradas=[], progresso=eventos.append)
             try:
                 coletor.orgao_atual = "ORG0"
@@ -196,9 +196,9 @@ class ParalelismoTest(unittest.TestCase):
     def test_falha_preserva_outros_orgaos_exporta_parcial_e_nao_compara(self):
         portal = PortalSimulado(paralelo=True, falhar=2)
         with tempfile.TemporaryDirectory() as pasta, \
-                patch("scraper_sici_http.requests.Session", side_effect=portal.sessao), \
-                patch("scraper_sici_http.config_manager.ler_config", return_value={"PALAVRAS_IGNORADAS": []}), \
-                patch("scraper_sici_http.comparar") as comparar:
+                patch("sici.extracao.scraper_sici_http.requests.Session", side_effect=portal.sessao), \
+                patch("sici.extracao.scraper_sici_http.config_manager.ler_config", return_value={"PALAVRAS_IGNORADAS": []}), \
+                patch("sici.extracao.scraper_sici_http.comparar") as comparar:
             referencia = Path(pasta) / "ref.xlsx"
             pd.DataFrame([dict(zip(["órgão", "escalão", "área", "cargo", "titular"], ["ORG0", "1º", "AREA0", "Cargo", "Titular"]))]).to_excel(referencia, index=False)
             codigo = main(["--saida-dir", pasta, "--pausa-recuperacao", "0", "--comparar", str(referencia)])
@@ -219,7 +219,7 @@ class ParalelismoTest(unittest.TestCase):
 
     def test_painel_de_competencias_ausente_marca_orgao_parcial(self):
         portal = PortalSimulado(painel_ausente=True)
-        with patch("scraper_sici_http.requests.Session", side_effect=portal.sessao):
+        with patch("sici.extracao.scraper_sici_http.requests.Session", side_effect=portal.sessao):
             coletor = ColetorHTTP(ignoradas=[])
             try:
                 with self.assertRaisesRegex(RuntimeError, "ORG0"):
@@ -250,7 +250,7 @@ class ParalelismoTest(unittest.TestCase):
 
     def test_conteudo_competencias_preservado_se_falha_so_ao_restaurar_dropdown(self):
         portal = PortalSimulado(falhar_restauracao=True)
-        with patch("scraper_sici_http.requests.Session", side_effect=portal.sessao):
+        with patch("sici.extracao.scraper_sici_http.requests.Session", side_effect=portal.sessao):
             coletor = ColetorHTTP(ignoradas=[])
             try:
                 with self.assertRaisesRegex(RuntimeError, "ORG0"):
@@ -274,7 +274,7 @@ class ParalelismoTest(unittest.TestCase):
 
     def test_li_presente_sem_texto_persistente_permanece_parcial(self):
         portal = PortalSimulado(li_vazio_persistente=True, li_vazio_indice=2)
-        with patch("scraper_sici_http.requests.Session", side_effect=portal.sessao):
+        with patch("sici.extracao.scraper_sici_http.requests.Session", side_effect=portal.sessao):
             coletor = ColetorHTTP(ignoradas=[])
             try:
                 with self.assertRaisesRegex(RuntimeError, "ORG2"):
@@ -292,8 +292,8 @@ class ParalelismoTest(unittest.TestCase):
             yield next(as_completed_real(tarefas))
             raise KeyboardInterrupt()
 
-        with patch("scraper_sici_http.requests.Session", side_effect=portal.sessao), \
-                patch("scraper_sici_http.as_completed", side_effect=interromper):
+        with patch("sici.extracao.scraper_sici_http.requests.Session", side_effect=portal.sessao), \
+                patch("sici.extracao.scraper_sici_http.as_completed", side_effect=interromper):
             coletor = ColetorHTTP(ignoradas=[])
             try:
                 with self.assertRaises(KeyboardInterrupt):
@@ -314,7 +314,7 @@ class ParalelismoTest(unittest.TestCase):
             if orgao == "ORG2":
                 raise RuntimeError("Falha depois de capturar um registro")
 
-        with patch("scraper_sici_http.requests.Session", side_effect=portal.sessao), \
+        with patch("sici.extracao.scraper_sici_http.requests.Session", side_effect=portal.sessao), \
                 patch.object(ColetorHTTP, "percorrer", percorrer_e_falhar):
             coletor = ColetorHTTP(ignoradas=[])
             try:
@@ -328,8 +328,8 @@ class ParalelismoTest(unittest.TestCase):
 
     def test_orgao_unico_usa_um_trabalhador_e_config_e_lida_uma_vez(self):
         portal = PortalSimulado()
-        with patch("scraper_sici_http.requests.Session", side_effect=portal.sessao), \
-                patch("scraper_sici_http.config_manager.ler_config", return_value={"PALAVRAS_IGNORADAS": []}) as config:
+        with patch("sici.extracao.scraper_sici_http.requests.Session", side_effect=portal.sessao), \
+                patch("sici.extracao.scraper_sici_http.config_manager.ler_config", return_value={"PALAVRAS_IGNORADAS": []}) as config:
             coletor = ColetorHTTP()
             try:
                 coletor.coletar(orgao="ORG3", pausa_recuperacao=0)

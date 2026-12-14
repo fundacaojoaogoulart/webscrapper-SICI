@@ -8,25 +8,25 @@
       "reason": "Configuração e kit local do OpenCode não integram o comportamento do aplicativo documentado."
     },
     {
-      "globs": ["scraper_sici_nome.py", "atualizador_MFE.py", "area_negocio_ml.py", "calculadora_tercis.py", "config_manager.py", "config.txt"],
+      "globs": ["src/sici/classificacao/*.py", "src/sici/configuracao/*.py", "src/sici/processamento/*.py", "src/modelo_areas.py", "config.txt"],
       "documents": ["docs/data-lineage.md", "docs/architecture.md"],
       "decision": "review_ai",
       "reason": "Fontes, extração, regras de classificação, transformações e planilhas do fluxo SICI/MFE."
     },
     {
-      "globs": ["scraper_sici_http.py", "iniciar_sici_http.py", "fluxo_http.py"],
+      "globs": ["src/sici/extracao/*.py", "scraper_sici_http.py", "iniciar_sici_http.py"],
       "documents": ["docs/data-lineage.md", "docs/architecture.md"],
       "decision": "review_ai",
       "reason": "Coleta HTTP alternativa, escopos direta/indireta/ambas, regra da Presidência nas indiretas, abas Direta/Indireta e comparação com o Excel do Selenium."
     },
     {
-      "globs": ["match_lideres.py", "gestores_equipes.py"],
+      "globs": ["src/sici/cruzamentos/*.py"],
       "documents": ["docs/data-lineage.md", "docs/architecture.md"],
       "decision": "review_ai",
       "reason": "Cruzamentos de lideranças e seus arquivos de entrada e saída."
     },
     {
-      "globs": ["painel_principal.py", "painel_http.py", "gerar exe.txt", "gerar exe http.txt", "requirements.txt"],
+      "globs": ["src/sici/interface/*.py", "painel_principal.py", "painel_http.py", "gerar exe.txt", "gerar exe http.txt", "requirements.txt", "requirements-http.txt"],
       "documents": ["docs/architecture.md", "docs/data-lineage.md"],
       "decision": "review_ai",
       "reason": "Orquestração, distribuição e dependências do aplicativo."

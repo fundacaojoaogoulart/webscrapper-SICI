@@ -51,6 +51,19 @@ flowchart TB
 
 ## Organização dos módulos
 
+As implementações estão agora em `src/sici/`, agrupadas por responsabilidade. A migração altera imports e caminhos, não regras de negócio nem formatos de entrada/saída. Correspondência dos caminhos anteriores (na raiz) com os atuais:
+
+| Caminhos anteriores | Diretório atual (mesmos basenames) |
+|---|---|
+| `painel_principal.py`, `painel_http.py`, `iniciar_sici_http.py` | `src/sici/interface/` |
+| `scraper_sici_nome.py`, `scraper_sici_http.py`, `fluxo_http.py` | `src/sici/extracao/` |
+| `atualizador_MFE.py`, `calculadora_tercis.py` | `src/sici/processamento/` |
+| `area_negocio_ml.py`, `classificacao_http.py`, `modelo_areas.py` | `src/sici/classificacao/` |
+| `match_lideres.py`, `gestores_equipes.py` | `src/sici/cruzamentos/` |
+| `caminhos.py`, `config_manager.py` | `src/sici/configuracao/` |
+
+Os arquivos raiz `painel_principal.py`, `painel_http.py`, `iniciar_sici_http.py` e `scraper_sici_http.py` permanecem como wrappers: adicionam `src` ao caminho de importação e preservam as entradas e os argumentos de execução anteriores. `src/modelo_areas.py` mantém o alias de compatibilidade para o modelo joblib e reexporta `normalizar`, sem mudança de comportamento. Os basenames usados nas tabelas e nos diagramas abaixo identificam as implementações nesses diretórios; referências com números de linha anteriores são históricas e não localizam linhas dos wrappers ou necessariamente das versões atuais.
+
 | Módulo | Responsabilidade | Entrada | Saída |
 |---|---|---|---|
 | `painel_principal.py` | GUI e orquestração; inicia raspagem em thread e oferece rotinas offline | cliques do usuário | estado da interface |
@@ -122,7 +135,7 @@ A sequência acima mostra o caminho em que o usuário aceita as duas etapas opci
 
 ## Execução e configuração
 
-- **Interpretado:** `python painel_principal.py` (ou os módulos individuais, cada um com `if __name__ == "__main__"`).
+- **Interpretado:** `python painel_principal.py`, pelo wrapper raiz; os módulos de implementação estão em `src/sici/`, conforme a tabela de correspondência.
 - **Compilado:** executável gerado por PyInstaller (ver abaixo).
 - **Painel HTTP:** `python painel_http.py` (ou executável independente gerado por `gerar exe http.txt`); reutiliza o mesmo atualizador e as rotinas de lideranças, sem importar Selenium.
 - **Configuração:** `config.txt` é criado automaticamente com padrões se ausente e permanece editável na raiz do projeto em Python ou ao lado do executável. `config_manager.CONFIG_FILE` usa `caminhos.pasta_aplicacao()`; o painel abre esse caminho, independentemente do diretório corrente.
@@ -138,7 +151,7 @@ A sequência acima mostra o caminho em que o usuário aceita as duas etapas opci
 | `logs` | `data/logs/` | própria pasta do `.exe` |
 | `http` | `data/http/` | `resultados_http/` |
 
-Extrações dos painéis (inclusive `sici_parcial.xlsx`) usam `extracoes`; MFE, cruzamentos e o relatório intermediário de tercis usam `resultados`; diagnósticos do painel HTTP usam `logs`. A CLI experimental `scraper_sici_http.py` usa `http` por padrão, mas `--saida-dir` continua permitindo escolher outro destino. Os módulos Python permanecem na raiz nesta etapa; não há migração para `src/`.
+Extrações dos painéis (inclusive `sici_parcial.xlsx`) usam `extracoes`; MFE, cruzamentos e o relatório intermediário de tercis usam `resultados`; diagnósticos do painel HTTP usam `logs`. A CLI experimental `scraper_sici_http.py` usa `http` por padrão, mas `--saida-dir` continua permitindo escolher outro destino. A migração dos módulos para `src/sici/` preserva esses destinos e a raiz do projeto usada pelo helper; os recursos continuam locais, sem nova migração nesta etapa.
 
 Evidências no diff revisado: chamadas a `pasta_saida()` em `scraper_sici_nome.py`, `fluxo_http.py`, `atualizador_MFE.py`, `match_lideres.py`, `gestores_equipes.py`, `calculadora_tercis.py` e `scraper_sici_http.main()`; delegação a `recurso()` em `area_negocio_ml.py` e `classificacao_http.py`. A disposição dos recursos de `caminhos.py` segue o contrato informado nesta reorganização; o novo arquivo não tem seu conteúdo incluído no contexto de diff disponibilizado.
 
@@ -147,10 +160,11 @@ Evidências no diff revisado: chamadas a `pasta_saida()` em `scraper_sici_nome.p
 O comando de empacotamento está em `gerar exe.txt` (e reproduzido no README):
 
 ```powershell
-pyinstaller --clean --onedir --windowed --noconfirm --collect-all selenium --collect-all sklearn --hidden-import joblib --add-data "model_fjg.pkl;." --add-data "vectorizer_fjg.pkl;." --add-data "MFE_Base.xlsx;." --add-data "config.txt;." --icon=icon.ico painel_principal.py
+pyinstaller --clean --onedir --windowed --noconfirm --paths src --collect-all selenium --collect-all sklearn --hidden-import joblib --add-data "model_fjg.pkl;." --add-data "vectorizer_fjg.pkl;." --add-data "MFE_Base.xlsx;." --add-data "config.txt;." --icon=icon.ico painel_principal.py
 ```
 
 - **`--onedir`:** gera uma pasta com o `.exe` e as dependências; o `config.txt` fica editável fora do binário.
+- **`--paths src`:** incluído nos comandos de build Selenium e HTTP para localizar o pacote `sici` e o alias `src/modelo_areas.py`; as entradas continuam sendo os wrappers raiz. Os recursos permanecem locais nesta etapa.
 - **Recursos embutidos (`--add-data`):** `model_fjg.pkl`, `vectorizer_fjg.pkl`, `MFE_Base.xlsx`, `config.txt`.
 - **Resolução de caminhos:** centralizada em `caminhos.py`, distinguindo execução interpretada e congelada e os recursos externos/embutidos; ver o contrato de recursos e saídas acima. A compatibilidade de busca não altera, por si só, os comandos de empacotamento existentes.
 
@@ -169,6 +183,7 @@ Para comparar o mesmo fluxo HTTP no interpretador e no executável sem clicar no
 ## Testes e automações disponíveis
 
 - **Testes:** `tests/test_scraper_sici_http.py`, `tests/test_scraper_sici_http_paralelo.py` e `tests/test_fluxo_http.py` cobrem o coletor HTTP e a integração da extração com o formato de entrada do MFE; não substituem a validação do executável gerado em ambiente de distribuição.
+- **Comando de descoberta:** `python -m unittest discover -s tests -t .` (não executado nesta revisão documental).
 - **CI/CD:** não há configuração de integração contínua (`.github/`, `.gitlab-ci.yml`, Jenkinsfile etc.).
 - **Agendamento:** não há cron/agendador; toda execução é iniciada manualmente.
 - **Lint/tipagem:** nenhuma configuração identificada.

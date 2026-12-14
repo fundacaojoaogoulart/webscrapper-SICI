@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import caminhos
+from sici.configuracao import caminhos
 
 
 class CaminhosTest(unittest.TestCase):

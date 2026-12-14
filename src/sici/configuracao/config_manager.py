@@ -2,7 +2,7 @@ import os
 import sys
 import re
 import unicodedata
-from caminhos import pasta_aplicacao
+from sici.configuracao.caminhos import pasta_aplicacao
 
 app_path = str(pasta_aplicacao())
 

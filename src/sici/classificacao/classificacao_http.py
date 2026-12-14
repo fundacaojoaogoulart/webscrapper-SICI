@@ -13,8 +13,8 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from modelo_areas import carregar_planilha, normalizar
-from caminhos import recurso as localizar_recurso
+from sici.classificacao.modelo_areas import carregar_planilha, normalizar
+from sici.configuracao.caminhos import recurso as localizar_recurso
 
 
 LIMIAR_REVISAO = 0.70

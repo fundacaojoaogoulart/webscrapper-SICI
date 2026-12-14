@@ -11,10 +11,10 @@ import tkinter as tk
 from tkinter import filedialog
 from tkinter import messagebox
 
-import area_negocio_ml # Módulo de Machine Learning
-import calculadora_tercis
-import config_manager
-from caminhos import pasta_aplicacao, pasta_saida, recurso
+from sici.classificacao import area_negocio_ml
+from sici.processamento import calculadora_tercis
+from sici.configuracao import config_manager
+from sici.configuracao.caminhos import pasta_aplicacao, pasta_saida, recurso
 
 # ---------------- CONFIGURAÇÕES ----------------
 NOME_ABA = "Todas as Funções (Editável)"
@@ -200,7 +200,7 @@ def atualizar_planilha_mfe(dados_sici, classificacao_http=False):
     # --- 3. MACHINE LEARNING (Predição em Lote) ---
     print("[*] Acionando a Inteligência Artificial para as Áreas de Negócio...")
     if classificacao_http:
-        import classificacao_http as hibrido
+        from sici.classificacao import classificacao_http as hibrido
         # A regra manual e a regra de primeiro escalão dependem do órgão e do escalão.
         classificacoes = hibrido.classificar(df_sici[['órgão', 'escalão', 'área']])
     else:

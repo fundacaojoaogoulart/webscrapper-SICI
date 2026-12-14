@@ -8,12 +8,9 @@ import os
 
 # ---------------- CONFIGURAÇÕES ----------------
 import sys
-from caminhos import pasta_saida
+from sici.configuracao.caminhos import pasta_aplicacao, pasta_saida
 
-if getattr(sys, 'frozen', False):
-    app_path = os.path.dirname(sys.executable)
-else:
-    app_path = os.path.dirname(os.path.abspath(__file__))
+app_path = str(pasta_aplicacao())
 
 ARQUIVO_C = os.path.join(app_path, "planilha_cruzamento.xlsx")
 

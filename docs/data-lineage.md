@@ -2,6 +2,8 @@
 
 Este documento descreve como as informações chegam ao sistema, são processadas e chegam às planilhas finais. O objetivo é permitir que um desenvolvedor compreenda o fluxo completo e a origem de cada campo.
 
+**Localização após a reorganização:** os módulos passaram para `src/sici/{interface,extracao,processamento,classificacao,cruzamentos,configuracao}`; consulte a [tabela de correspondência na arquitetura](architecture.md#organizacao-dos-modulos). Os basenames abaixo continuam identificando as implementações; as referências com números de linha anteriores são históricas, não linhas dos wrappers raiz nem necessariamente das versões atuais. A migração limita-se a imports/caminhos: fontes, transformações, regras de classificação e destinos dos dados permanecem iguais. As quatro entradas raiz (`painel_principal.py`, `painel_http.py`, `iniciar_sici_http.py`, `scraper_sici_http.py`) são wrappers que adicionam `src` ao caminho de importação e preservam a execução anterior. O alias `src/modelo_areas.py` reexporta `normalizar` para compatibilidade do modelo joblib, sem alterar a normalização.
+
 > **Como ler este documento.** Distinguimos quatro graus de certeza:
 >
 > - **Confirmado pelo código** — comportamento observado nos módulos Python do repositório.
@@ -257,7 +259,7 @@ O atualizador localiza a base por `caminhos.recurso("MFE_Base.xlsx")`: o contrat
 
 **Escopos da coleta HTTP** (`--administracao`: `direta`, `indireta` ou `ambas`). Na administração indireta, a coleta começa na unidade **Presidência** (1º escalão), trata suas subordinadas como 2º escalão e as subordinadas destas como 3º escalão, ignorando ramos paralelos fora da Presidência. A regra é aplicada por órgão (`orgao_indireto()`), então os mesmos escalões valem tanto em `indireta` quanto em `ambas`, inclusive nas tentativas de recuperação. No escopo `ambas`, o Excel final separa os registros nas abas `Direta` e `Indireta`, e a comparação (`--comparar`) lê as duas abas. Evidência: `orgao_indireto()`, `percorrer_indireta()`, `coletar()`, `ler_extracao()` e a exportação em `main()`.
 
-- **Acionamento:** botão "1. Iniciar Raspagem Web" do painel, que executa `scraper_sici_nome.iniciar_raspagem()` em uma thread (`painel_principal.py:14-26`). Também pode ser chamado diretamente (`python scraper_sici_nome.py`).
+- **Acionamento:** botão "1. Iniciar Raspagem Web" do painel, que executa `scraper_sici_nome.iniciar_raspagem()` em uma thread (`painel_principal.py:14-26`, referência histórica). A entrada preservada é `python painel_principal.py`; a implementação do scraper está em `src/sici/extracao/scraper_sici_nome.py`, não mais na raiz.
 - **Navegação:** `webdriver.Chrome` abre o portal, com `WebDriverWait` e espera por callbacks do ASP.NET (`Sys.WebForms.PageRequestManager`).
 - **Coleta:** percorre a árvore; para cada nó, clica/expande e lê os campos do painel. O `escalão` é calculado conforme o nível e o tipo de órgão:
 

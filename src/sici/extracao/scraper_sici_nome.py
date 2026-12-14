@@ -5,13 +5,13 @@ from selenium.webdriver.support.ui import WebDriverWait
 import pandas as pd
 import time
 import datetime
-import match_lideres
+from sici.cruzamentos import match_lideres
 import tkinter as tk
 from tkinter import messagebox
 import os
-import atualizador_MFE
-import config_manager
-from caminhos import pasta_saida
+from sici.processamento import atualizador_MFE
+from sici.configuracao import config_manager
+from sici.configuracao.caminhos import pasta_saida
 
 # 🔥 CONFIGURAÇÃO DO FILTRO 
 # PALAVRAS_IGNORADAS = [

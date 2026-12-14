@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import filedialog
 from tkinter import messagebox
 import os
-from caminhos import pasta_saida
+from sici.configuracao.caminhos import pasta_saida
 
 # ---------------- UTILITÁRIOS ----------------
 def normalizar_nome(texto):

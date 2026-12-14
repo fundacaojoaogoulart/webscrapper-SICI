@@ -3,7 +3,7 @@ import numpy as np
 import unicodedata
 import os
 import re
-from caminhos import pasta_saida
+from sici.configuracao.caminhos import pasta_saida
 
 def normalizar_nome(texto):
     """Padroniza os nomes e colunas ignorando acentos, maiúsculas e espaços extras."""

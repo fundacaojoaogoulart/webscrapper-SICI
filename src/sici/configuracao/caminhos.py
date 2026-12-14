@@ -5,7 +5,7 @@ import sys
 
 
 def pasta_projeto():
-    return Path(__file__).resolve().parent
+    return Path(__file__).resolve().parents[3]
 
 
 def pasta_aplicacao():

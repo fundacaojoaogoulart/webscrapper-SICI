@@ -8,7 +8,7 @@ from unittest.mock import ANY, patch
 
 import pandas as pd
 
-import fluxo_http
+from sici.extracao import fluxo_http
 
 
 class FluxoHTTPTest(unittest.TestCase):

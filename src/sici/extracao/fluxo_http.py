@@ -11,9 +11,9 @@ import time
 
 import pandas as pd
 
-import config_manager
-from scraper_sici_http import CAMPOS, ColetorHTTP
-from caminhos import pasta_saida
+from sici.configuracao import config_manager
+from sici.extracao.scraper_sici_http import CAMPOS, ColetorHTTP
+from sici.configuracao.caminhos import pasta_saida
 
 
 def coletar_extracao_http(progresso=None, orgao=None):

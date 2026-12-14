@@ -6,7 +6,7 @@ from unittest.mock import patch
 from bs4 import BeautifulSoup
 import pandas as pd
 
-from scraper_sici_http import ARVORE, CAMPOS, ColetorHTTP, No, comparar, evento, ler_extracao, main
+from sici.extracao.scraper_sici_http import ARVORE, CAMPOS, ColetorHTTP, No, comparar, evento, ler_extracao, main
 
 
 class ComparacaoTest(unittest.TestCase):
@@ -15,7 +15,7 @@ class ComparacaoTest(unittest.TestCase):
             pasta = Path(pasta)
             arquivo = pasta / "referencia.xlsx"
             pd.DataFrame([["GBP", "1º", "A", "C", "T"]], columns=CAMPOS).to_excel(arquivo, index=False)
-            with patch("scraper_sici_http.sys.frozen", True, create=True), patch("scraper_sici_http.sys.executable", str(pasta / "SICI_HTTP_Teste.exe")):
+            with patch("sici.extracao.scraper_sici_http.sys.frozen", True, create=True), patch("sici.extracao.scraper_sici_http.sys.executable", str(pasta / "SICI_HTTP_Teste.exe")):
                 codigo = main(["--somente-comparar", str(arquivo), "--comparar", str(arquivo)])
             self.assertEqual(codigo, 0)
             self.assertEqual(len(list((pasta / "resultados_http").glob("comparacao_*.xlsx"))), 1)
@@ -75,7 +75,7 @@ class EscoposTest(unittest.TestCase):
             ("ColetorHTTP.expandir", {"side_effect": lambda c: self.filhos[c]}),
             ("ColetorHTTP.capturar", {"new": self.captura_simulada()}),
         ]:
-            contexto = patch("scraper_sici_http." + alvo, **kwargs)
+            contexto = patch("sici.extracao.scraper_sici_http." + alvo, **kwargs)
             contexto.start()
             self.addCleanup(contexto.stop)
 
@@ -158,7 +158,7 @@ class EscoposTest(unittest.TestCase):
 
 class NavegacaoTest(unittest.TestCase):
     def setUp(self):
-        with patch("scraper_sici_http.config_manager.ler_config", return_value={"PALAVRAS_IGNORADAS": ["ignorar"]}):
+        with patch("sici.extracao.scraper_sici_http.config_manager.ler_config", return_value={"PALAVRAS_IGNORADAS": ["ignorar"]}):
             self.coletor = ColetorHTTP()
         self.addCleanup(self.coletor.sessao.close)
 
@@ -217,7 +217,7 @@ class NavegacaoTest(unittest.TestCase):
         self.assertNotIn(quarto_escalao.caminho, self.coletor.visitados)
 
     def test_normalizacao_dos_nomes_da_lista_indireta(self):
-        from scraper_sici_http import normalizar_nome_orgao
+        from sici.extracao.scraper_sici_http import normalizar_nome_orgao
         self.assertEqual(normalizar_nome_orgao("RIO-ÁGUAS"), normalizar_nome_orgao("Rio Águas"))
         self.assertEqual(normalizar_nome_orgao("CMTC RIO"), normalizar_nome_orgao("CMTC Rio"))
 

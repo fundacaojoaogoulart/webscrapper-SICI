@@ -4,7 +4,7 @@ import re
 import joblib
 import os
 import sys 
-from caminhos import recurso
+from sici.configuracao.caminhos import recurso
 
 # ---------------- CONFIGURAÇÕES ----------------
 MODEL_FILE = 'model_fjg.pkl'
