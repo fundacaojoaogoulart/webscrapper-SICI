@@ -137,12 +137,14 @@ A sequência acima mostra o caminho em que o usuário aceita as duas etapas opci
 
 - **Interpretado:** `python painel_principal.py`, pelo wrapper raiz; os módulos de implementação estão em `src/sici/`, conforme a tabela de correspondência.
 - **Compilado:** executável gerado por PyInstaller (ver abaixo).
-- **Painel HTTP:** `python painel_http.py` (ou executável independente gerado por `gerar exe http.txt`); reutiliza o mesmo atualizador e as rotinas de lideranças, sem importar Selenium.
+- **Painel HTTP:** `python painel_http.py` (ou executável independente gerado por `scripts/build-http.ps1`); reutiliza o mesmo atualizador e as rotinas de lideranças, sem importar Selenium.
 - **Configuração:** `config.txt` é criado automaticamente com padrões se ausente e permanece editável na raiz do projeto em Python ou ao lado do executável. `config_manager.CONFIG_FILE` usa `caminhos.pasta_aplicacao()`; o painel abre esse caminho, independentemente do diretório corrente.
 
 ### Contrato de recursos e saídas locais
 
-`caminhos.py` centraliza os caminhos sem alterar as regras de classificação ou os formatos das planilhas. A busca de recursos admite substituições na raiz da aplicação, o template em `resources/templates/` e os recursos dos modelos legado e HTTP (estes em `resources/models/http/`), mantendo compatibilidade com a disposição antiga dos arquivos. `atualizador_MFE.py` resolve `MFE_Base.xlsx` por `recurso()`; `classificacao_http.py` também delega a localização a esse helper e mantém prioridade dos recursos externos editáveis sobre os embutidos. No modelo legado, `area_negocio_ml.obter_caminho()` usa `recurso(..., embutido_primeiro=True)`, preservando a preferência pelo recurso embutido no executável.
+`caminhos.py` centraliza os caminhos sem alterar as regras de classificação ou os formatos das planilhas. A busca de recursos admite substituições na raiz da aplicação, o template em `resources/templates/` e os recursos dos modelos legado e HTTP (em `resources/models/legado/` e `resources/models/http/`), mantendo compatibilidade com a disposição antiga dos arquivos. `atualizador_MFE.py` resolve `MFE_Base.xlsx` por `recurso()`; `classificacao_http.py` também delega a localização a esse helper e mantém prioridade dos recursos externos editáveis sobre os embutidos. No modelo legado, `area_negocio_ml.obter_caminho()` usa `recurso(..., embutido_primeiro=True)`, preservando a preferência pelo recurso embutido no executável.
+
+Os recursos foram movidos para esses diretórios: `MFE_Base.xlsx` para `resources/templates/`, conteúdo de `modelo_http/` para `resources/models/http/`, `model_fjg.pkl` e `vectorizer_fjg.pkl` para `resources/models/legado/`, e ícones para `resources/icons/`. Os arquivos históricos de resultados, extração e ZIP de entradas foram organizados em `data/resultados/`, `data/extracoes/` e `data/entradas/`. Na conferência informada desta etapa autorizada, os SHA-256 antes/depois dos 14 binários movidos são iguais; não houve alteração de conteúdo, schema, base, modelo ou regra.
 
 | Categoria (`pasta_saida`) | Python, relativo à raiz do projeto | Executável, relativo à pasta do `.exe` |
 |---|---|---|
@@ -151,24 +153,29 @@ A sequência acima mostra o caminho em que o usuário aceita as duas etapas opci
 | `logs` | `data/logs/` | própria pasta do `.exe` |
 | `http` | `data/http/` | `resultados_http/` |
 
-Extrações dos painéis (inclusive `sici_parcial.xlsx`) usam `extracoes`; MFE, cruzamentos e o relatório intermediário de tercis usam `resultados`; diagnósticos do painel HTTP usam `logs`. A CLI experimental `scraper_sici_http.py` usa `http` por padrão, mas `--saida-dir` continua permitindo escolher outro destino. A migração dos módulos para `src/sici/` preserva esses destinos e a raiz do projeto usada pelo helper; os recursos continuam locais, sem nova migração nesta etapa.
+Extrações dos painéis (inclusive `sici_parcial.xlsx`) usam `extracoes`; MFE, cruzamentos e o relatório intermediário de tercis usam `resultados`; diagnósticos do painel HTTP usam `logs`. A CLI experimental `scraper_sici_http.py` usa `http` por padrão, mas `--saida-dir` continua permitindo escolher outro destino. A reorganização física dos recursos e arquivos históricos preserva esses destinos e a raiz do projeto usada pelo helper; os recursos continuam locais.
 
 Evidências no diff revisado: chamadas a `pasta_saida()` em `scraper_sici_nome.py`, `fluxo_http.py`, `atualizador_MFE.py`, `match_lideres.py`, `gestores_equipes.py`, `calculadora_tercis.py` e `scraper_sici_http.main()`; delegação a `recurso()` em `area_negocio_ml.py` e `classificacao_http.py`. A disposição dos recursos de `caminhos.py` segue o contrato informado nesta reorganização; o novo arquivo não tem seu conteúdo incluído no contexto de diff disponibilizado.
 
 ## Construção e distribuição do executável
 
-O comando de empacotamento está em `gerar exe.txt` (e reproduzido no README):
+Os arquivos `gerar exe.txt` e `gerar exe http.txt` foram substituídos por `scripts/build-selenium.ps1` e `scripts/build-http.ps1`, que delegam o empacotamento comum a `scripts/build-app.ps1`. Acionamento manual em PowerShell:
 
 ```powershell
-pyinstaller --clean --onedir --windowed --noconfirm --paths src --collect-all selenium --collect-all sklearn --hidden-import joblib --add-data "model_fjg.pkl;." --add-data "vectorizer_fjg.pkl;." --add-data "MFE_Base.xlsx;." --add-data "config.txt;." --icon=icon.ico painel_principal.py
+.\scripts\build-selenium.ps1
+.\scripts\build-http.ps1
+# Ambos aceitam caminhos alternativos:
+.\scripts\build-http.ps1 -Python ".\.venv-http\Scripts\python.exe" -DistPath "dist/http" -WorkPath "build/http"
 ```
 
 - **`--onedir`:** gera uma pasta com o `.exe` e as dependências; o `config.txt` fica editável fora do binário.
-- **`--paths src`:** incluído nos comandos de build Selenium e HTTP para localizar o pacote `sici` e o alias `src/modelo_areas.py`; as entradas continuam sendo os wrappers raiz. Os recursos permanecem locais nesta etapa.
-- **Recursos embutidos (`--add-data`):** `model_fjg.pkl`, `vectorizer_fjg.pkl`, `MFE_Base.xlsx`, `config.txt`.
-- **Resolução de caminhos:** centralizada em `caminhos.py`, distinguindo execução interpretada e congelada e os recursos externos/embutidos; ver o contrato de recursos e saídas acima. A compatibilidade de busca não altera, por si só, os comandos de empacotamento existentes.
+- **`--paths src`:** preservado nos builds Selenium e HTTP para localizar o pacote `sici` e o alias `src/modelo_areas.py`; as entradas continuam sendo os wrappers raiz.
+- **Recursos embutidos (`--add-data`):** usam as origens em `resources/`, preservando os nomes internos de distribuição (`model_fjg.pkl`, `vectorizer_fjg.pkl`, `MFE_Base.xlsx` e, no HTTP, `modelo_http/`), além de `config.txt`. Os ícones vêm de `resources/icons/`.
+- **Arquivos editáveis:** o script copia `config.txt` e `MFE_Base.xlsx` para o lado do `.exe`.
+- **Seleção de Python e pastas:** ambos aceitam `-Python`, `-DistPath` e `-WorkPath`. O Selenium usa o Python padrão, salvo `-Python`, e gera `dist/selenium/Webscraper SICI/`. O HTTP usa `.venv-http` por padrão, saída `dist/http/Webscraper SICI HTTP/` e área de trabalho `build/http/`, preservando a pasta anterior `dist/http-hibrido/`.
+- **Resolução de caminhos:** centralizada em `caminhos.py`, distinguindo execução interpretada e congelada e os recursos externos/embutidos; ver o contrato de recursos e saídas acima.
 
-O comando alternativo está em `gerar exe http.txt`: usa o Python da `.venv-http` (dependências em `requirements-http.txt`, incluindo scikit-learn 1.7.2), `--onedir --windowed --name "Webscraper SICI HTTP"` e inclui `modelo_http/` (modelo calibrado, metadados e base manual), `modelo_areas.py`, base MFE, configuração e ícone, mas não coleta Selenium. O empacotamento HTTP combina `--collect-all scipy` com `--collect-submodules scipy._external.array_api_compat.numpy` para disponibilizar os imports dinâmicos necessários ao carregamento do modelo MFE, incluindo `scipy._external.array_api_compat.numpy.fft` no PYZ, pois a primeira opção sozinha copia `fft.py`, mas não inclui esse módulo no PYZ. A nova pasta de saída é `dist/http-hibrido/Webscraper SICI HTTP/`, separada de `dist/Webscraper SICI HTTP/` para preservar extrações anteriores; contém `.exe` e `_internal/`. Mantenha `config.txt` e `MFE_Base.xlsx` editáveis ao lado do `.exe`; `modelo_http/` externo, se existir, tem prioridade sobre a cópia embutida. O painel HTTP grava `sici_extracao_AAAAMMDD_HHMMSS_microssegundos.xlsx` somente após coleta completa, escrevendo antes em arquivo temporário. Não confundir com `iniciar_sici_http.py`, executável experimental de extração/comparação isolada, sem atualização do MFE.
+O build HTTP mantém as dependências de `requirements-http.txt` (incluindo scikit-learn 1.7.2), `--onedir --windowed --name "Webscraper SICI HTTP"` e inclui `modelo_http/` (modelo calibrado, metadados e base manual), o hidden import `modelo_areas`, base MFE, configuração e ícone, mas não coleta Selenium. O empacotamento HTTP preserva `--collect-all scipy` com `--collect-submodules scipy._external.array_api_compat.numpy` para disponibilizar os imports dinâmicos necessários ao carregamento do modelo MFE, incluindo `scipy._external.array_api_compat.numpy.fft` no PYZ, pois a primeira opção sozinha copia `fft.py`, mas não inclui esse módulo no PYZ. A nova pasta `dist/http/Webscraper SICI HTTP/` contém `.exe` e `_internal/`; a pasta anterior `dist/http-hibrido/` é preservada. Mantenha `config.txt` e `MFE_Base.xlsx` editáveis ao lado do `.exe`; `modelo_http/` externo, se existir, tem prioridade sobre a cópia embutida. O painel HTTP grava `sici_extracao_AAAAMMDD_HHMMSS_microssegundos.xlsx` somente após coleta completa, escrevendo antes em arquivo temporário. Não confundir com `iniciar_sici_http.py`, executável experimental de extração/comparação isolada, sem atualização do MFE.
 
 ### Diagnóstico de desempenho da coleta HTTP
 
@@ -176,7 +183,7 @@ O comando alternativo está em `gerar exe http.txt`: usa o Python da `.venv-http
 
 Para investigar diferença de tempo, compare esse diagnóstico com o JSON produzido por `python scraper_sici_http.py --administracao direta --trabalhadores 4` usando a mesma configuração, escopo e uma janela temporal próxima (a resposta do portal pode variar). Compare a duração da descoberta, os órgãos com mais `segundos_coleta`, tentativas/rodadas e o tempo de gravação; o tempo anterior à abertura do painel não é medido pelo diagnóstico. A conclusão da coleta não garante, por si só, que o portal retornou dados idênticos em momentos diferentes.
 
-Para comparar o mesmo fluxo HTTP no interpretador e no executável sem clicar no painel, use `python painel_http.py --diagnostico-http --orgao GBP` e `.\dist\Webscraper SICI HTTP\Webscraper SICI HTTP.exe --diagnostico-http --orgao GBP`. Sem `--orgao`, a coleta abrange toda a administração direta. O argumento é apenas diagnóstico: a execução normal sem ele continua abrindo o painel. Confira se `config.txt` está ao lado do `.exe`, não somente em `_internal`; compare `config_sha256` dos dois logs. No Python, os diagnósticos ficam em `data/logs/` e as planilhas em `data/extracoes/`; no executável, ambos continuam ao lado do `.exe`.
+Para comparar o mesmo fluxo HTTP no interpretador e no executável sem clicar no painel, use `python painel_http.py --diagnostico-http --orgao GBP` e `& ".\dist\http\Webscraper SICI HTTP\Webscraper SICI HTTP.exe" --diagnostico-http --orgao GBP` no PowerShell (ajuste o caminho se usar `-DistPath`). Sem `--orgao`, a coleta abrange toda a administração direta. O argumento é apenas diagnóstico: a execução normal sem ele continua abrindo o painel. Confira se `config.txt` está ao lado do `.exe`, não somente em `_internal`; compare `config_sha256` dos dois logs. No Python, os diagnósticos ficam em `data/logs/` e as planilhas em `data/extracoes/`; no executável, ambos continuam ao lado do `.exe`.
 
 > **Externo não verificado.** O repositório contém o comando de empacotamento, mas não um arquivo `.spec` versionado (`.spec` está no `.gitignore`). Não é possível confirmar que um executável distribuído corresponda exatamente a este código.
 

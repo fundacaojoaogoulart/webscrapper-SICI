@@ -147,6 +147,16 @@ venv.bak/
 .docs-update/
 resultados_http/
 
+# Dados operacionais locais (os arquivos historicos ja versionados sao preservados)
+data/entradas/*
+data/extracoes/*
+data/resultados/*
+data/logs/*
+data/http/*
+!data/**/.gitkeep
+node_modules/
+graphify-out/cache/
+
 # mypy
 .mypy_cache/
 .dmypy.json

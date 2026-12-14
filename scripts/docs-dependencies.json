@@ -26,13 +26,13 @@
       "reason": "Cruzamentos de lideranças e seus arquivos de entrada e saída."
     },
     {
-      "globs": ["src/sici/interface/*.py", "painel_principal.py", "painel_http.py", "gerar exe.txt", "gerar exe http.txt", "requirements.txt", "requirements-http.txt"],
+      "globs": ["src/sici/interface/*.py", "painel_principal.py", "painel_http.py", "scripts/build-*.ps1", "requirements.txt", "requirements-http.txt"],
       "documents": ["docs/architecture.md", "docs/data-lineage.md"],
       "decision": "review_ai",
       "reason": "Orquestração, distribuição e dependências do aplicativo."
     },
     {
-      "globs": ["MFE_Base.xlsx", "model_fjg.pkl", "vectorizer_fjg.pkl"],
+      "globs": ["resources/templates/*.xlsx", "resources/models/**/*.pkl", "resources/models/**/*.xlsx", "resources/models/**/*.json"],
       "documents": ["docs/data-lineage.md"],
       "decision": "manual_review",
       "reason": "Schemas de planilha e modelos binários exigem confirmação humana antes de documentar comportamento."
