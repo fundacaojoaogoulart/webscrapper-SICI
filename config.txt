@@ -120,8 +120,6 @@ Inspetor Geral = Secretário(a)
 Procurador Geral do Município = Secretário(a)
 Secretário Especial = Secretário(a)
 Secretário Municipal = Secretário(a)
-Secretário Geral = Secretário(a)
-Secretário Executivo V = Secretário(a)
 Auditor Chefe da Receita Municipal = Subsecretário(a)
 Subcontrolador = Subsecretário(a)
 Subprocurador Geral do Município = Subsecretário(a)
@@ -131,6 +129,8 @@ Vice-Presidente = Subsecretário(a)
 Superintendente = Superintendente
 Superintendente Executivo = Superintendente
 Superintendente Técnico = Superintendente
+Secretário Geral = Subsecretário
+Secretário Executivo V = Coordenador(a)
 
 [MACRO_AREAS]
 # Dicionário de Macro Áreas: "Órgão = Macro Área (Coluna H)"
