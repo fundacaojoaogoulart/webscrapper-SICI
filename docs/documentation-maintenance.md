@@ -8,30 +8,44 @@ O fluxo local segue: triagem Git determinística → contexto mínimo → revis�
 
 ## Ambiente
 
-Use o Python da `.venv-docs` para instalar as dependências exclusivas da documentação:
+Execute os comandos na raiz do repositório. Use o Python da `.venv-docs` para instalar as dependências exclusivas da documentação:
 
 ```powershell
-python -m venv .venv-docs
+py -m venv .venv-docs
 .\.venv-docs\Scripts\python.exe -m pip install -r requirements-docs.txt
 ```
 
-Nos comandos a seguir, `python` representa esse interpretador. O site é local e privado, gerado em `.docs/mkdoc`.
-
-Instale também o navegador usado na validação visual:
+Não é necessário ativar o ambiente nem ajustar o `PATH`. O site é local e privado, gerado em `.docs/mkdoc`. Para visualizar:
 
 ```powershell
-python -m playwright install chromium
+.\.venv-docs\Scripts\python.exe -m mkdocs serve
+# Alternativa PowerShell:
+.\scripts\docs-serve.ps1
+# Outra porta:
+.\scripts\docs-serve.ps1 -Endereco 127.0.0.1:8001
+```
+
+Acesse `http://127.0.0.1:8000` (ou a porta escolhida), mantenha o terminal aberto e encerre com `Ctrl+C`. Alterações em `docs/` são recarregadas automaticamente. Para gerar somente o site estático:
+
+```powershell
+.\.venv-docs\Scripts\python.exe -m mkdocs build --strict
+```
+
+Chromium é necessário apenas para a validação visual automatizada, não para servir ou gerar o site:
+
+```powershell
+.\.venv-docs\Scripts\python.exe -m playwright install chromium
 ```
 
 ## Triagem
 
 ```powershell
-python scripts/docs-update.py prepare
+.\.venv-docs\Scripts\python.exe scripts/docs-update.py prepare
 ```
 
 O comando compara `HEAD` com a árvore de trabalho, incluindo não rastreados não ignorados. Para comparar revisões, use `--base origin/main --target HEAD`; o cálculo usa o merge-base.
 
-Os resultados locais e ignorados são `.docs-update/result.json` e `.docs-update/review-context.json`. O segundo contém apenas diffs de arquivos de código permitidos, com limites de tamanho e exclusão de caminhos de credenciais conhecidos. O mapeamento versionado fica em `scripts/docs-dependencies.json`.
+Os resultados locais e ignorados são `.docs-update/result.json` e `.docs-update/review-context.json`. O segundo contém apenas diffs de arquivos permitidos, com limites de tamanho e exclusão de caminhos de credenciais conhecidos. As extensões permitidas incluem `.ps1` e `.toml`; arquivos de texto têm lista explícita (`config.txt`, `requirements.txt`, `requirements-http.txt`, `requirements-docs.txt`). Isso não dispensa a revisão de privacidade do contexto. O mapeamento versionado fica em `scripts/docs-dependencies.json`.
 
 ### Decisão
 
@@ -45,7 +59,7 @@ Os resultados locais e ignorados são `.docs-update/result.json` e `.docs-update
 ## Atualização com agente
 
 ```powershell
-python scripts/docs-update.py update
+.\.venv-docs\Scripts\python.exe scripts/docs-update.py update
 ```
 
 Esse comando **não chama LLM**. Ele prepara o contexto e valida quando a decisão é `regenerate`; nos casos `review_ai` e `manual_review`, informa que é necessária revisão localizada.
@@ -54,17 +68,19 @@ No OpenCode, selecione o agente `documentation-engineer`, use a skill `system-do
 
 ### Disparo manual e CI
 
-O workflow `.github/workflows/verify.yml` executa triagem e validação em pull requests e pushes na `main`, publicando `.docs-update/` como artefato `documentation-triage`.
+O workflow `.github/workflows/verify.yml` está configurado para triagem e validação da documentação em pull requests e pushes na `main`, publicando `.docs-update/` como artefato `documentation-triage`. Essa configuração não comprova execução remota bem-sucedida nem valida o aplicativo ou o executável.
 
 A revisão por IA é opcional e fica disponível somente em `workflow_dispatch` com `run_ai=true`. Ela requer a variável `DOCS_AI_MODEL`, a credencial do provedor (`OPENAI_API_KEY` no template) e OpenCode no `PATH`. Não roda em PR não confiável, não faz commit automático e publica a proposta em `documentation-proposal.patch` como artefato.
 
 ## Validação
 
 ```powershell
-python scripts/docs-update.py validate
+.\.venv-docs\Scripts\python.exe scripts/docs-update.py validate
+# Alternativa PowerShell:
+.\scripts\docs-validate.ps1
 ```
 
-Esse comando verifica as cinco páginas exigidas, links locais, cercas Markdown, estrutura Mermaid, mapa de dependências, executa `mkdocs build --strict` e renderiza os diagramas em Chromium com Playwright. A validação exige `playwright` e o navegador Chromium instalados.
+Esse comando verifica as cinco páginas exigidas, links locais, cercas Markdown, estrutura Mermaid, mapa de dependências, executa o build estrito e renderiza os diagramas em Chromium com Playwright. A validação visual exige `playwright` e o navegador Chromium instalados. O validador verifica se o módulo `mkdocs` está disponível no interpretador corrente e chama `sys.executable -m mkdocs`, sem depender de um executável `mkdocs` no `PATH`. Os wrappers PowerShell usam o Python da `.venv-docs` da raiz, sem ativação do ambiente.
 
 ## Fontes externas
 

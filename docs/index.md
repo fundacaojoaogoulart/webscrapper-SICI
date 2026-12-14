@@ -4,9 +4,11 @@ Documentação do **webscraper SICI** da Prefeitura do Rio: uma aplicação desk
 
 ## Visão geral
 
-O ponto de entrada é `painel_principal.py`. O usuário inicia uma raspagem web ou seleciona uma extração existente; o processamento interno classifica os dados e escreve arquivos locais. O pacote pode ser distribuído como executável `--onedir` via PyInstaller.
+Há dois painéis: `painel_principal.py` mantém a coleta Selenium/Chrome e a classificação legada; `painel_http.py` usa coleta HTTP e classificação híbrida. Ambos permitem selecionar uma extração existente, atualizar a MFE e cruzar lideranças. As entradas na raiz são wrappers dos módulos em `src/sici/interface/`; cada painel pode ser distribuído separadamente como executável `--onedir` via PyInstaller.
 
 ### Entradas, processamento e saídas
+
+O diagrama preserva o fluxo original Selenium. No painel HTTP, `fluxo_http.py` coleta a administração direta com quatro trabalhadores e só entrega a extração ao processamento após conclusão de todos os órgãos; coleta incompleta ou vazia aborta o fluxo. A atualização da MFE nesse painel, inclusive offline, usa `classificacao_http.py`, sem alterar a classificação legada do painel original. Veja as diferenças de regras e saídas em [Fluxo dos dados](data-lineage.md).
 
 ```mermaid
 flowchart TB

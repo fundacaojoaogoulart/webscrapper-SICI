@@ -72,7 +72,7 @@ org|escalão|área|cargo|titular_normalizado
 |---|---|---|
 | Tipo de Cargo (F) | `dic_tipos.get(cargo_normalizado, "")` — correspondência exata | automática |
 | Macro Área (H) | `dic_macroareas.get(org_normalizado, "")` — correspondência exata | automática |
-| Área de Negócio (G) | predição do modelo ML a partir de `área` | automática, com alerta de revisão |
+| Área de Negócio (G) | legado: ML a partir de `área`; painel HTTP: regras híbridas e ML sobre órgão, escalão e área, conforme seção 1 | automática; revisão no legado se confiança <75%, no HTTP se ML <70% ou conflito manual |
 | Gere equipe (I) | `"1 - Não"` se tipo de cargo for `Ouvidor(a)`, senão `"2 - Sim"` | automática |
 | Autonomia para ordenar despesa (J) | `"2 - Sim"` se titular é ordenador, senão `"1 - Não"` | automática (condicionada a acionamento) |
 | Poder de Decisão (L) | `"2 - Possui…"` se é ordenador **ou** cargo em `CARGO_EXATO` **ou** área contém texto de `AREA_CONTEM`; senão `"1 - Não possui…"` | automática |
@@ -81,8 +81,8 @@ org|escalão|área|cargo|titular_normalizado
 ### Lógica de negócio do ML (Área de Negócio)
 
 - No fluxo Selenium, `prever_area_negocio()` (`area_negocio_ml.py:85-114`) carrega `model_fjg.pkl` e `vectorizer_fjg.pkl`, limpa a área (minúsculas, remove pontuação e stopwords) e prediz a área de negócio. O painel HTTP usa o classificador híbrido descrito acima e passa o nome completo da área ao pipeline, sem pré-processamento externo.
-- Se a confiança máxima for **inferior a 75%**, o valor retornado é prefixado com `⚠️ REVISÃO MANUAL (XX% de Confiança): …` (`area_negocio_ml.py:101-108`). Esse prefixo dispara destaque amarelo na célula G ao escrever (`atualizador_MFE.py:324-326`).
-- Se os modelos não forem encontrados, a área de negócio fica vazia (`area_negocio_ml.py:64-66,90-91`).
+- No modelo legado, se a confiança máxima for **inferior a 75%**, o valor retornado é prefixado com `⚠️ REVISÃO MANUAL (XX% de Confiança): …` (`area_negocio_ml.py:101-108`). Esse prefixo dispara destaque amarelo na célula G ao escrever (`atualizador_MFE.py:324-326`). No painel HTTP, o limiar do ML é **70%** e conflitos na base manual exigem revisão mesmo acima desse limiar; a aba `Auditoria Classificação HTTP` registra origem, confiança e motivo.
+- No modelo legado, se os modelos não forem encontrados, a área de negócio fica vazia (`area_negocio_ml.py:64-66,90-91`).
 
 > **Inferência/pendente.** O alerta "REVISÃO MANUAL" solicita revisão, mas o código não registra se a revisão foi feita nem altera o valor posteriormente. A confirmação humana é uma etapa externa ao sistema.
 
@@ -116,11 +116,13 @@ O titular do SICI é associado ao tercil pela chave de nome normalizado (`atuali
 | Condição | Resultado implementado | Limitação ou ação humana necessária | Evidência |
 |---|---|---|---|
 | Não há de-para de cargo ou órgão | F ou H ficam vazios | Manter `[TIPOS_CARGO]` e `[MACRO_AREAS]` em `config.txt` | `atualizador_MFE.py:254-255` |
-| Confiança do ML abaixo de 75% | G recebe marca de revisão manual | Conferir o valor; o sistema não registra a confirmação | `area_negocio_ml.py:101-108` |
+| Confiança do ML legado abaixo de 75% | G recebe marca de revisão manual | Conferir o valor; o sistema não registra a confirmação | `area_negocio_ml.py:101-108` |
+| Confiança do ML HTTP abaixo de 70% ou conflito na base manual | Classificação sinalizada para revisão na auditoria HTTP; conflito segue para ML | Conferir classe e motivo; confiança alta não elimina a revisão de conflito | `classificacao_http.py`; seção 1 |
 | Ordenadores não são verificados | J recebe `1 - Não` para todos | Não interpretar esse valor como confirmação; selecionar a base quando aplicável | `atualizador_MFE.py:234-252` |
 | Nomes homônimos | Correspondência por nome normalizado | Conferir manualmente ordenadores, lideranças e tercis | regras descritas nesta seção |
 | Chave SICI duplicada | O último registro sobrescreve o anterior | Investigar a duplicidade na fonte quando relevante | `sici_keys` em `atualizador_MFE.py` |
-| Coleta interrompida | Arquivo parcial e próximos passos podem ser gerados | Confirmar completude antes de usar a extração | `scraper_sici_nome.py:303-358` |
+| Coleta Selenium interrompida | Arquivo parcial e próximos passos podem ser gerados | Confirmar completude antes de usar a extração | `scraper_sici_nome.py:303-358` |
+| Coleta do painel HTTP incompleta ou vazia | Fluxo abortado, sem publicar extração final nem acionar MFE/lideranças | Investigar diagnóstico e repetir a coleta; não confundir com a exportação parcial da CLI experimental | `fluxo_http.coletar_extracao_http()`; `painel_http.py` |
 | Nova execução do MFE | Aba editável é reconstruída | Preservar alterações manuais fora da saída ou atualizá-las na base | `atualizador_MFE.py:306-332` |
 
 ---
@@ -142,7 +144,7 @@ Abaixo, cada campo identificado pelo nome, com sua origem, o grau de automação
 | 9 | MFE — D `Área` | SICI `área` | Automático (cópia) | **Sim** — copiado |
 | 10 | MFE — E `Nome do Cargo` | SICI `cargo` | Automático (cópia) | **Sim** — copiado |
 | 11 | MFE — F `Tipo de Cargo` | `config.txt` `[TIPOS_CARGO]` | Automático (lookup); vazio sem correspondência | **Não** — vazio se o cargo não tiver de-para |
-| 12 | MFE — G `Área de Negócio` | modelo ML sobre `área` | Automático; confiança <75% gera **revisão manual** | **Parcial** — ML prediz, mas pode marcar revisão |
+| 12 | MFE — G `Área de Negócio` | legado: ML sobre `área`; HTTP: regras híbridas + ML | Automático; revisão se ML legado <75%, ML HTTP <70% ou conflito manual HTTP | **Parcial** — classificação automática pode exigir revisão; base manual HTTP depende de manutenção humana |
 | 13 | MFE — H `Macro Área` | `config.txt` `[MACRO_AREAS]` | Automático (lookup); vazio sem correspondência | **Não** — vazio se o órgão não tiver de-para |
 | 14 | MFE — I `Gere equipe` | derivado de `Tipo de Cargo` | Automático (regra binária) | **Sim** — assume `2 - Sim` por padrão |
 | 15 | MFE — J `Autonomia para ordenar despesa` | base de Ordenadores + `titular` | **Acionado manualmente** (selecionar base), processamento automático | **Requer ação** — incluir os novos titulares na base |
@@ -159,7 +161,7 @@ Abaixo, cada campo identificado pelo nome, com sua origem, o grau de automação
 
 - **Cópia direta (B, C, D, E, M):** o valor do SICI é transcrito na coluna correspondente sem transformação de conteúdo.
 - **Lookup por dicionário (F, H):** chave normalizada do cargo/órgão → valor do de-para em `config.txt`; ausência de chave resulta em célula vazia.
-- **Predição ML (G):** texto da área → modelo `model_fjg.pkl`/`vectorizer_fjg.pkl` → rótulo de área de negócio; confiança <75% marca revisão.
+- **Classificação (G):** no legado, texto da área → modelo `model_fjg.pkl`/`vectorizer_fjg.pkl` → rótulo de área de negócio; confiança <75% marca revisão. No painel HTTP, primeiro escalão → termo técnico-operacional → par órgão + área com rótulo manual único → ML calibrado; ML <70% ou conflito manual exige revisão, conforme seção 1.
 - **Regra binária (I):** `Tipo de Cargo == "Ouvidor(a)"` → `"1 - Não"`, caso contrário `"2 - Sim"`.
 - **Ordenador (J):** pertinência do nome normalizado do titular ao conjunto de ordenadores carregado.
 - **Poder de Decisão (L):** disjunção de três condições — é ordenador, cargo em `CARGO_EXATO` ou área contém `AREA_CONTEM`.
@@ -325,7 +327,7 @@ Na CLI experimental, `--saida-dir` substitui o destino padrão. A separação de
 | D — Área | SICI | `área` | cópia | `atualizador_MFE.py:288` | Automático |
 | E — Nome do Cargo | SICI | `cargo` | cópia | `atualizador_MFE.py:289` | Automático |
 | F — Tipo de Cargo | `config.txt` | `[TIPOS_CARGO]` | lookup exato normalizado | `atualizador_MFE.py:254,290` | Automático |
-| G — Área de Negócio | ML sobre SICI | `área` | predição; <75% → "REVISÃO MANUAL" | `area_negocio_ml.py:85-114`; `atualizador_MFE.py:258,291` | Automático + revisão manual sinalizada |
+| G — Área de Negócio | SICI + classificador legado ou híbrido HTTP | legado: `área`; HTTP: `órgão`, `escalão`, `área` + base manual | legado: ML <75% → revisão; HTTP: regras híbridas + ML, revisão se ML <70% ou conflito manual | `area_negocio_ml.py:85-114`; `classificacao_http.py`; `atualizador_MFE.py` | Automático + revisão manual sinalizada; auditoria adicional no HTTP |
 | H — Macro Área | `config.txt` | `[MACRO_AREAS]` | lookup exato normalizado | `atualizador_MFE.py:255,292` | Automático |
 | I — Gere equipe | Tipo de Cargo (F) | `tipo_cargo` | `Ouvidor(a)`→"1-Não", senão "2-Sim" | `atualizador_MFE.py:293-294` | Automático |
 | J — Autonomia p/ ordenar despesa | base Ordenadores | `Usuário` | nome normalizado ∈ conjunto | `atualizador_MFE.py:234-238,295` | Acionado manualmente, processamento automático |
@@ -359,5 +361,5 @@ O sistema **não** mantém histórico nem versão.
 
 - Conteúdo atual do Portal SICI e das bases externas (ordenadores, empenhos, lideranças) não foi acessado.
 - Procedência, treinamento e versão dos modelos `.pkl` não estão documentados no repositório.
-- Confirmação de que a revisão manual (ML <75%) é efetivamente realizada e registrada.
+- Confirmação de que a revisão manual (ML legado <75%; ML HTTP <70% ou conflito manual) é efetivamente realizada e registrada; a auditoria HTTP sinaliza a necessidade, mas não comprova a confirmação humana.
 - Correspondência entre um eventual executável distribuído e este código-fonte.

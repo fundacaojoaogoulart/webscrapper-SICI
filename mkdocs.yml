@@ -6,6 +6,7 @@ site_dir: .docs/mkdoc
 use_directory_urls: true
 exclude_docs: |
   diagramas/*
+  notas/*
 theme:
   name: material
   language: pt-BR

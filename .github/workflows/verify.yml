@@ -64,7 +64,7 @@ jobs:
           python scripts/docs-update.py validate
       - name: Upload proposed AI patch
         if: github.event_name == 'workflow_dispatch' && inputs.run_ai && always()
-        run: git diff -- docs/ mkdocs.yml README.md scripts/docs-dependencies.json > documentation-proposal.patch
+        run: git diff -- docs/ mkdocs.yml readme.md scripts/docs-dependencies.json > documentation-proposal.patch
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch' && inputs.run_ai && always()
         with:

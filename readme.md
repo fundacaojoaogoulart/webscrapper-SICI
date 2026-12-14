@@ -4,15 +4,39 @@
 
 ## Documentação técnica local
 
+Execute os comandos na raiz do repositório. O MkDocs usa um ambiente separado do aplicativo.
+
+### Preparar uma vez
+
 ```powershell
-python -m pip install -r requirements-docs.txt
-python -m playwright install chromium
-python -m mkdocs serve
-python -m mkdocs build --strict
-python scripts/docs-update.py prepare
-python scripts/docs-update.py update
-python scripts/docs-update.py validate
+py -m venv .venv-docs
+.\.venv-docs\Scripts\python.exe -m pip install -r requirements-docs.txt
 ```
+
+### Abrir no navegador
+
+```powershell
+.\.venv-docs\Scripts\python.exe -m mkdocs serve
+```
+
+Acesse **http://127.0.0.1:8000**. Mantenha o terminal aberto; as alterações em `docs/` são recarregadas automaticamente. Encerre com `Ctrl+C`.
+
+Também é possível usar `.\scripts\docs-serve.ps1`. Para outra porta: `.\scripts\docs-serve.ps1 -Endereco 127.0.0.1:8001`.
+
+### Gerar e validar
+
+```powershell
+# Site estático em .docs/mkdoc/
+.\.venv-docs\Scripts\python.exe -m mkdocs build --strict
+
+# Chromium é necessário apenas para a validação visual automatizada
+.\.venv-docs\Scripts\python.exe -m playwright install chromium
+.\.venv-docs\Scripts\python.exe scripts/docs-update.py validate
+```
+
+O último comando valida páginas, links, build e diagramas. Também está disponível `.\scripts\docs-validate.ps1`. Não é necessário ativar o ambiente nem ajustar o `PATH`.
+
+Após modificar código, execute `.\.venv-docs\Scripts\python.exe scripts/docs-update.py prepare` e revise o contexto em `.docs-update/`. O comando `update` **não chama IA automaticamente**; `review_ai` requer revisão localizada e `manual_review` requer confirmação humana.
 
 Veja o procedimento em [Manutenção incremental da documentação](docs/documentation-maintenance.md). O GitHub Actions valida a documentação em pull requests e pushes na `main`; a revisão por IA é opcional e manual.
 
@@ -24,7 +48,70 @@ Este projeto é um conjunto de ferramentas de Web Scraping e Processamento de Da
 
 ## 🏗️ Visão Geral e Orquestração
 
-O coração do projeto é o script **`painel_principal.py`**. Ele atua como o **Orquestrador Central** da aplicação, fornecendo uma Interface Gráfica (GUI) amigável (via Tkinter) para que o usuário interaja com os módulos subjacentes sem precisar executar linhas de código no terminal. 
+Há dois painéis Tkinter: **`painel_http.py`** coleta por HTTP e **`painel_principal.py`** mantém a coleta Selenium/Chrome. Os arquivos na raiz são entradas de execução; as implementações ficam em `src/sici/`.
+
+### Início rápido — HTTP
+
+```powershell
+py -m venv .venv-http
+.\.venv-http\Scripts\python.exe -m pip install -r requirements-http.txt
+.\.venv-http\Scripts\python.exe painel_http.py
+```
+
+O painel HTTP coleta a administração direta com quatro trabalhadores e mantém as rotinas offline de atualização MFE e cruzamento de lideranças. A atualização MFE desse painel usa classificação híbrida, com regras, base manual e modelo calibrado; confiança abaixo de 70% ou conflito manual exige revisão. A saída inclui a aba `Auditoria Classificação HTTP`.
+
+O coletor independente também aceita `direta`, `indireta` e `ambas`: consulte `.\.venv-http\Scripts\python.exe scraper_sici_http.py --help`. Ele não executa a atualização MFE automaticamente.
+
+Para o painel Selenium, prepare um ambiente com `requirements.txt`, mantenha Chrome instalado e execute `python painel_principal.py`. Esse fluxo usa o classificador legado e revisão abaixo de 75%.
+
+### Organização dos arquivos
+
+```text
+src/sici/
+  interface/       # Painéis e entrada interativa
+  extracao/        # Coletores HTTP, Selenium e fluxo HTTP
+  processamento/  # Atualizador MFE e tercis
+  classificacao/  # Classificação híbrida e legada
+  cruzamentos/    # Lideranças e gestores
+  configuracao/   # config_manager e caminhos centralizados
+src/modelo_areas.py # Compatibilidade com os modelos joblib existentes
+resources/
+  icons/
+  templates/      # MFE_Base.xlsx
+  models/http/
+  models/legado/
+data/
+  entradas/       # Bases operacionais locais
+  extracoes/      # Extrações dos painéis em Python
+  resultados/     # MFE, tercis e cruzamentos em Python
+  logs/           # Diagnósticos HTTP em Python
+  http/           # Coletor HTTP independente em Python
+scripts/          # Build de executáveis e manutenção da documentação
+docs/             # Fontes do MkDocs; rascunhos preservados em notas/
+tests/            # Testes com portal simulado e integração offline
+build/            # Temporários do PyInstaller (ignorado)
+dist/             # Pacotes distribuíveis (ignorado)
+.docs/mkdoc/      # Site gerado (ignorado)
+.docs-update/     # Contexto local de revisão (ignorado)
+```
+
+O `config.txt` continua editável na raiz. Recursos e saídas são resolvidos sem depender da pasta em que o terminal foi aberto. Dados históricos já versionados foram preservados; novos arquivos operacionais em `data/` são ignorados pelo Git.
+
+Os lançadores da raiz funcionam sem instalar o pacote. Para desenvolvimento com imports `sici.*` e execução dos módulos por `python -m`, instale opcionalmente em modo editável no ambiente do aplicativo:
+
+```powershell
+.\.venv-http\Scripts\python.exe -m pip install --no-deps -e .
+# Exemplo de módulo independente, após a instalação editável:
+.\.venv-http\Scripts\python.exe -m sici.extracao.scraper_sici_http --help
+```
+
+As dependências continuam nos arquivos `requirements*.txt`. A distribuição para usuários é feita pelos scripts PyInstaller; a instalação editável usa os recursos deste clone.
+
+Para executar os testes sem acessar o portal:
+
+```powershell
+.\.venv-http\Scripts\python.exe -m unittest discover -s tests -t .
+```
 
 O painel centraliza o acesso a rotinas principais e orquestra scripts secundários:
 1. **Raspagem Web (`scraper_sici_nome.py`):** Navegação automatizada no site do SICI para extrair a árvore de cargos atualizada.
@@ -40,15 +127,35 @@ Além dos módulos principais, o sistema orquestra nativamente os seguintes scri
 
 ## Como gerar um novo executável
 
-Utilize o comando abaixo para gerar uma nova versão do webscraper do sici
-```bash
-pyinstaller --clean --onedir --windowed --noconfirm --collect-all selenium --collect-all sklearn --add-data "model_fjg.pkl;." --add-data "vectorizer_fjg.pkl;." --add-data "MFE_Base.xlsx;." --add-data "config.txt;." --icon=icon.ico painel_principal.py
+### HTTP
+
+Depois de preparar `.venv-http`:
+
+```powershell
+.\scripts\build-http.ps1
 ```
 
+O pacote será criado em `dist/http/Webscraper SICI HTTP/`. O script inclui o SciPy e os imports dinâmicos necessários ao modelo e copia `config.txt` e `MFE_Base.xlsx` para junto do executável. As pastas anteriores `dist/http-hibrido/` e `dist/Webscraper SICI HTTP/` são preservadas.
+
+### Selenium
+
+Use o Python do ambiente em que instalou `requirements.txt`:
+
+```powershell
+.\scripts\build-selenium.ps1 -Python .\.venv\Scripts\python.exe
+```
+
+O pacote será criado em `dist/selenium/Webscraper SICI/`. Ambos os scripts aceitam `-Python`, `-DistPath` e `-WorkPath`. Substituem os antigos arquivos `gerar exe*.txt`.
+
+### Distribuição
+
+Copie a **pasta inteira**, contendo o `.exe`, `_internal/`, `config.txt` e `MFE_Base.xlsx`. Na execução distribuída, as saídas dos painéis continuam ao lado do `.exe`; o coletor independente usa `resultados_http/`.
+
+Para alterar apenas regras do `config.txt` externo, salve o arquivo ao lado do executável e reinicie o programa. Não é necessário recompilar. Uma pasta `modelo_http/` ao lado do executável HTTP tem prioridade sobre os modelos embutidos.
 
 ## 🔄 Fluxo de Trabalho (Workflow)
 
-O fluxo ideal de ponta a ponta projetado pela automação funciona da seguinte maneira:
+O fluxo abaixo descreve o painel Selenium. No painel HTTP a coleta usa requisições, sem abrir Chrome, e só prossegue quando todos os órgãos concluem; falhas e coletas vazias interrompem o fluxo.
 
 1. O usuário abre o Painel Principal e clica em **Iniciar Raspagem Web**.
 2. O robô (Selenium) abre o navegador, entra no SICI e começa a varrer todos os órgãos, ignorando os locais definidos no arquivo de filtro (`config.txt`), e salva uma planilha bruta extraída.
@@ -110,9 +217,11 @@ O sistema possui inteligência externa gerida por arquivos de texto, permitindo 
 
 A automação não sobrescreve os dados de maneira opaca. Toda execução gera rastreabilidade:
 
-1. **`sici_extracao_completa_YYYYMMDD_HHMM.xlsx`:** O "banco de dados" puro e bruto raspado do portal SICI, servindo como fonte de verdade para o dia da execução.
+1. **Extração SICI:** `sici_extracao_AAAAMMDD_HHMM.xlsx` no Selenium; `sici_extracao_AAAAMMDD_HHMMSS_microssegundos.xlsx` no painel HTTP. Em Python ficam em `data/extracoes/`.
 2. **`MFE_Atualizada`:** É gerada uma planilha MFE Atualizada com os dados extraídos do SICI, usando uma planilha MFE_Base como referência de cabeçalhos.
 3. **`planilha_cruzamento_PLC/PRLF.xlsx`:** Arquivo final resultante do script de líderes cariocas/liderança feminina, adicionando as colunas `status`, `área` e `cargo` aos dados originais do Minibios.
+
+MFE e cruzamentos em Python ficam em `data/resultados/`. O painel HTTP também produz `sici_http_diagnostico_*.jsonl` em `data/logs/`. O coletor independente grava em `data/http/`, ou na pasta indicada por `--saida-dir`.
 
 ---
 

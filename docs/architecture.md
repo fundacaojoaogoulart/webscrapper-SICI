@@ -190,8 +190,9 @@ Para comparar o mesmo fluxo HTTP no interpretador e no executável sem clicar no
 ## Testes e automações disponíveis
 
 - **Testes:** `tests/test_scraper_sici_http.py`, `tests/test_scraper_sici_http_paralelo.py` e `tests/test_fluxo_http.py` cobrem o coletor HTTP e a integração da extração com o formato de entrada do MFE; não substituem a validação do executável gerado em ambiente de distribuição.
+- **Caminhos e layout:** `tests/test_caminhos.py` e `tests/test_integracao_layout.py` integram o inventário de testes da resolução de caminhos e da reorganização de módulos/recursos; não comprovam, sozinhos, uma coleta real ou a distribuição do executável.
 - **Comando de descoberta:** `python -m unittest discover -s tests -t .` (não executado nesta revisão documental).
-- **CI/CD:** não há configuração de integração contínua (`.github/`, `.gitlab-ci.yml`, Jenkinsfile etc.).
+- **CI/CD:** `.github/workflows/verify.yml` está configurado para triagem e validação da documentação, não para testar o aplicativo, empacotar ou fazer deploy. A presença do workflow não comprova execução remota bem-sucedida. A revisão por IA é opcional, somente por disparo manual explícito e com modelo/credenciais configurados; veja [Manutenção](documentation-maintenance.md#disparo-manual-e-ci).
 - **Agendamento:** não há cron/agendador; toda execução é iniciada manualmente.
 - **Lint/tipagem:** nenhuma configuração identificada.
 
